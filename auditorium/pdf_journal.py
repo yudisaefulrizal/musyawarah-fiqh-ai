@@ -4,13 +4,39 @@ Standar: Template Jurnal Siap Terbit 1 Kolom, Times New Roman 12pt (justify, 1.1
 Sakkal Majalla 16pt (blok kutipan Arab 14pt, spasi 1.0), Hierarki Heading APA 7th
 (termasuk Heading 4 run-in), dan Daftar Pustaka APA 7th (hanging indent 12.7mm).
 """
+import glob
 import html
 import os
 import re
+import shutil
 import subprocess
 import tempfile
 
-CHROME_BIN = "/usr/bin/google-chrome"
+
+def _find_chrome_bin() -> str:
+    env_bin = os.environ.get("CHROME_BIN", "").strip()
+    if env_bin and os.path.exists(env_bin):
+        return env_bin
+    for name in ("google-chrome", "google-chrome-stable", "chromium", "chromium-browser"):
+        found = shutil.which(name)
+        if found:
+            return found
+    for path in ("/usr/bin/google-chrome", "/usr/bin/chromium", "/usr/bin/chromium-browser"):
+        if os.path.exists(path):
+            return path
+    pw_patterns = [
+        os.path.expanduser("~/.cache/ms-playwright/chromium-*/chrome-linux*/chrome"),
+        os.path.expanduser("~/.cache/ms-playwright/chromium_headless_shell-*/chrome-headless-shell-linux*/chrome-headless-shell"),
+    ]
+    for pattern in pw_patterns:
+        matches = sorted(glob.glob(pattern), reverse=True)
+        for m in matches:
+            if os.path.exists(m) and os.access(m, os.X_OK):
+                return m
+    return "/usr/bin/google-chrome"
+
+
+CHROME_BIN = _find_chrome_bin()
 FONTS_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), "fonts")
 ARABIC_RE = re.compile(r"[\u0600-\u06FF]")
 ARABIC_SPAN_RE = re.compile(

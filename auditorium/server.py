@@ -10,19 +10,22 @@ import json
 import os
 import queue
 import re
+import shutil
 import sqlite3
 import subprocess
 import sys
 import threading
+import time
 import urllib.parse
 from concurrent.futures import ThreadPoolExecutor, as_completed
+from datetime import datetime
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 
 BASE_DIR = os.path.dirname(os.path.abspath(__file__))
 WORKSPACE_ROOT = os.path.dirname(BASE_DIR)
 KITAB_ROOT = os.path.join(WORKSPACE_ROOT, "kitab-rujukan-inti")
 AGENT_ROOT = os.path.join(WORKSPACE_ROOT, "agent")
-AGY_BIN = "/home/nuscode/.local/bin/agy"
+AGY_BIN = os.environ.get("AGY_BIN") or shutil.which("agy") or os.path.expanduser("~/.local/bin/agy")
 
 sys.path.insert(0, AGENT_ROOT)
 sys.path.insert(0, BASE_DIR)
@@ -31,8 +34,264 @@ import cari_jurnal  # noqa: E402
 import pdf_journal  # noqa: E402
 
 HARAKAT_RE = re.compile(r"[\u064B-\u065F\u0670\u0640]")
-ACTIVE_TOPICS = set()
-ACTIVE_TOPICS_LOCK = threading.Lock()
+
+
+def _read_hasil_archive(exclude_folders=None):
+    exclude = set(exclude_folders or ())
+    hasil_root = os.path.join(WORKSPACE_ROOT, "hasil")
+    items = []
+    if not os.path.isdir(hasil_root):
+        return items
+    for entry in sorted(os.listdir(hasil_root), reverse=True):
+        if entry in exclude:
+            continue
+        full = os.path.join(hasil_root, entry)
+        if not os.path.isdir(full):
+            continue
+        mds = [f for f in os.listdir(full) if f.endswith(".md")]
+        if not mds:
+            continue
+        md_name = mds[0]
+        title = ""
+        try:
+            with open(os.path.join(full, md_name), "r", encoding="utf-8", errors="ignore") as f:
+                for _ in range(10):
+                    line = f.readline()
+                    if not line:
+                        break
+                    s = line.strip()
+                    if s.startswith("# "):
+                        title = s[2:].strip()
+                        break
+        except Exception:
+            pass
+        if not title:
+            cleaned = re.sub(r"^\d+_", "", entry).replace("-", " ").strip()
+            title = cleaned.title() if cleaned else entry
+        items.append({
+            "id": f"archive-{entry}",
+            "topic": title,
+            "ar_query": "",
+            "status": "done",
+            "stage": "Sidang Selesai (Arsip)",
+            "folder": entry,
+            "md": md_name,
+            "source": "archive",
+        })
+    return items
+
+
+class MusyawarahQueueManager:
+    """Manajer antrian FIFO (1 topik aktif bergantian) untuk Musyawarah Fiqh."""
+
+    def __init__(self):
+        self._lock = threading.Lock()
+        self._jobs = {}
+        self._order = []
+        self._fifo = queue.Queue()
+        self._active_job_id = None
+        self._counter = 0
+        self._worker = threading.Thread(target=self._worker_loop, daemon=True)
+        self._worker.start()
+
+    def _summarize(self, job, queue_pos=None):
+        step_count = sum(1 for ev in job["events"] if ev.get("type") == "result")
+        return {
+            "id": job["id"],
+            "topic": job["topic"],
+            "ar_query": job["ar_query"],
+            "status": job["status"],
+            "stage": job["stage"],
+            "created_at": job["created_at"],
+            "started_at": job["started_at"],
+            "finished_at": job["finished_at"],
+            "folder": job["folder"],
+            "error": job["error"],
+            "step_count": step_count,
+            "queue_position": queue_pos,
+            "source": "session",
+        }
+
+    def enqueue(self, topic: str, ar_query: str = ""):
+        clean_topic = (topic or "").strip() or "Hukum Rokok"
+        clean_ar = (ar_query or "").strip()
+        topic_key = clean_topic.lower()
+        with self._lock:
+            for jid in self._order:
+                job = self._jobs[jid]
+                if job["status"] in ("queued", "running") and job["topic"].lower() == topic_key:
+                    pos = self._queue_position_locked(jid)
+                    return self._summarize(job, pos), True
+
+            self._counter += 1
+            jid = f"topik-{self._counter:03d}"
+            job = {
+                "id": jid,
+                "topic": clean_topic,
+                "ar_query": clean_ar,
+                "status": "queued",
+                "stage": "Menunggu antrian...",
+                "created_at": datetime.now().strftime("%H:%M:%S"),
+                "started_at": None,
+                "finished_at": None,
+                "folder": "",
+                "error": "",
+                "events": [],
+                "subscribers": [],
+                "cancelled": False,
+            }
+            self._jobs[jid] = job
+            self._order.append(jid)
+            self._fifo.put(jid)
+            pos = self._queue_position_locked(jid)
+            return self._summarize(job, pos), False
+
+    def _queue_position_locked(self, jid):
+        if jid == self._active_job_id:
+            return 0
+        pos = 1
+        for other_id in self._order:
+            other = self._jobs[other_id]
+            if other["status"] == "queued":
+                if other_id == jid:
+                    return pos
+                pos += 1
+        return None
+
+    def cancel(self, job_id: str) -> bool:
+        with self._lock:
+            job = self._jobs.get(job_id)
+            if not job or job["status"] != "queued":
+                return False
+            job["cancelled"] = True
+            job["status"] = "cancelled"
+            job["stage"] = "Dibatalkan dari antrian"
+            job["finished_at"] = datetime.now().strftime("%H:%M:%S")
+            return True
+
+    def get_active_job_id(self):
+        with self._lock:
+            return self._active_job_id
+
+    def get_snapshot(self):
+        with self._lock:
+            active = None
+            queued = []
+            completed_session = []
+            session_folders = set()
+
+            q_pos = 1
+            for jid in self._order:
+                job = self._jobs[jid]
+                if job["status"] == "running":
+                    active = self._summarize(job, 0)
+                elif job["status"] == "queued":
+                    queued.append(self._summarize(job, q_pos))
+                    q_pos += 1
+                elif job["status"] in ("done", "error"):
+                    completed_session.append(self._summarize(job, None))
+                    if job["folder"]:
+                        session_folders.add(job["folder"])
+
+        completed_session.reverse()
+        archive_items = _read_hasil_archive(exclude_folders=session_folders)
+        return {
+            "active": active,
+            "queued": queued,
+            "completed": completed_session + archive_items,
+        }
+
+    def subscribe(self, job_id: str):
+        with self._lock:
+            job = self._jobs.get(job_id)
+            if not job:
+                return None, [], None, True
+            past = list(job["events"])
+            is_terminal = job["status"] in ("done", "error", "cancelled")
+            q = None
+            if not is_terminal:
+                q = queue.Queue()
+                job["subscribers"].append(q)
+            pos = self._queue_position_locked(job_id)
+            return self._summarize(job, pos), past, q, is_terminal
+
+    def unsubscribe(self, job_id: str, q):
+        if q is None:
+            return
+        with self._lock:
+            job = self._jobs.get(job_id)
+            if job and q in job["subscribers"]:
+                job["subscribers"].remove(q)
+
+    def _emit_to_job(self, job_id: str, obj: dict):
+        with self._lock:
+            job = self._jobs.get(job_id)
+            if not job:
+                return
+            ev_type = obj.get("type")
+            if ev_type == "thinking" and obj.get("stage"):
+                job["stage"] = obj["stage"]
+            elif ev_type == "result":
+                st = (obj.get("step") or {}).get("stage")
+                if st:
+                    job["stage"] = st
+            elif ev_type == "done":
+                job["folder"] = obj.get("folder") or job["folder"]
+                job["stage"] = "Sidang Selesai"
+            elif ev_type == "error":
+                job["error"] = obj.get("message", "Terjadi kesalahan")
+                job["stage"] = f"Gagal: {job['error']}"
+
+            job["events"].append(obj)
+            for q in list(job["subscribers"]):
+                q.put(obj)
+
+    def _worker_loop(self):
+        while True:
+            job_id = self._fifo.get()
+            try:
+                with self._lock:
+                    job = self._jobs.get(job_id)
+                    if not job or job["cancelled"]:
+                        continue
+                    job["status"] = "running"
+                    job["started_at"] = datetime.now().strftime("%H:%M:%S")
+                    job["stage"] = "1. Memulai Sidang..."
+                    self._active_job_id = job_id
+                    topic = job["topic"]
+                    ar_query = job["ar_query"]
+
+                self._emit_to_job(job_id, {
+                    "type": "thinking",
+                    "agentId": "pimpinan",
+                    "stage": "1. Memulai Sidang...",
+                    "bubble": f"Memulai sidang musyawarah untuk topik \"{topic}\"...",
+                })
+
+                try:
+                    stream_agy_musyawarah(topic, ar_query, lambda obj: self._emit_to_job(job_id, obj))
+                    with self._lock:
+                        if job_id in self._jobs:
+                            self._jobs[job_id]["status"] = "done"
+                            self._jobs[job_id]["stage"] = "Sidang Selesai"
+                except Exception as exc:
+                    err_msg = str(exc)
+                    self._emit_to_job(job_id, {"type": "error", "topic": topic, "message": err_msg})
+                    with self._lock:
+                        if job_id in self._jobs:
+                            self._jobs[job_id]["status"] = "error"
+                            self._jobs[job_id]["error"] = err_msg
+                            self._jobs[job_id]["stage"] = f"Gagal: {err_msg}"
+                finally:
+                    with self._lock:
+                        if job_id in self._jobs:
+                            self._jobs[job_id]["finished_at"] = datetime.now().strftime("%H:%M:%S")
+                        self._active_job_id = None
+            finally:
+                self._fifo.task_done()
+
+
+QUEUE_MANAGER = MusyawarahQueueManager()
 
 EXPERT_DOMAINS = {
     "medis": ("Medis & Kesehatan", "medis", "medis", "medical clinical health"),
@@ -645,50 +904,24 @@ def stream_agy_musyawarah(topic: str, explicit_ar: str, emit):
     emit({"type": "done", "topic": topic, "ar_query": ar_query, "folder": folder_name})
 
 
-def build_fast_db_session(topic: str, explicit_ar: str = ""):
-    ar_query = infer_arabic_query(topic, explicit_ar)
-    hits_map = {
-        cat: search_category_db(cat, ar_query, 2)
-        for cat in ["kitab-tafsir", "kitab-hadits-utama", "kitab-mazhab-syafii", "kitab-mazhab-hanafi", "kitab-mazhab-maliki", "kitab-mazhab-hanbali"]
-    }
-
-    def fmt_hit(cat, label):
-        hits = hits_map[cat]
-        if not hits:
-            return f"Belum ditemukan padanan langsung untuk '{ar_query}' pada {label}.", "Gunakan kata kunci Arab yang lebih spesifik.", "-"
-        h = hits[0]
-        return f"Merujuk {h['kitab']} ({h['page']}): ditemukan {len(hits)} nash terkait '{ar_query}'.", h["excerpt"], f"{h['kitab']} | {h['page']} | {h['file']}"
-
-    t_bub, t_exc, t_ref = fmt_hit("kitab-tafsir", "Kitab Tafsir")
-    h_bub, h_exc, h_ref = fmt_hit("kitab-hadits-utama", "Kitab Hadits Utama")
-    sy_bub, sy_exc, sy_ref = fmt_hit("kitab-mazhab-syafii", "Mazhab Syafi'i")
-    hn_bub, hn_exc, hn_ref = fmt_hit("kitab-mazhab-hanafi", "Mazhab Hanafi")
-    ml_bub, ml_exc, ml_ref = fmt_hit("kitab-mazhab-maliki", "Mazhab Maliki")
-    hb_bub, hb_exc, hb_ref = fmt_hit("kitab-mazhab-hanbali", "Mazhab Hanbali")
-
-    steps = [
-        {"stage": "1. Pembukaan, Tashwir & Penunjukan Panel Ahli", "agentId": "pimpinan", "bubble": f"Sidang 27 Agent dibuka! Topik: \"{topic}\" ({ar_query}).", "detail": f"Mode Cepat (DB): Pratinjau penelusuran 35 kitab untuk \"{topic}\".", "citation": "Alur 7 Tahap — 27 Agent"},
-        {"stage": "3. Dalil Al-Qur'an & Tafsir", "agentId": "tafsir", "bubble": t_bub, "detail": t_exc, "citation": t_ref},
-        {"stage": "3. Dalil Hadits Utama", "agentId": "hadits", "bubble": h_bub, "detail": h_exc, "citation": h_ref},
-        {"stage": "4. Pandangan 4 Mazhab — Syafi'i", "agentId": "syafii", "bubble": sy_bub, "detail": sy_exc, "citation": sy_ref},
-        {"stage": "4. Pandangan 4 Mazhab — Hanafi", "agentId": "hanafi", "bubble": hn_bub, "detail": hn_exc, "citation": hn_ref},
-        {"stage": "4. Pandangan 4 Mazhab — Maliki", "agentId": "maliki", "bubble": ml_bub, "detail": ml_exc, "citation": ml_ref},
-        {"stage": "4. Pandangan 4 Mazhab — Hanbali", "agentId": "hanbali", "bubble": hb_bub, "detail": hb_exc, "citation": hb_ref},
-        {"stage": "5. Ahli Metodologi — IIFA OKI", "agentId": "metodologi_iifa", "bubble": "Analisis ijtihad jama'i & maqashid (aktif penuh di Mode Agent agy).", "detail": "Pilih Mode Agent agy untuk analisis & Qarar IIFA–OKI.", "citation": "metodologi/01_iifa-oki/standar-iifa-oki.md"},
-        {"stage": "5. Ahli Metodologi — Ushul al-Ifta'", "agentId": "metodologi_ushul", "bubble": "Verifikasi tautsiq & tarjih qaul mu'tamad (aktif penuh di Mode Agent agy).", "detail": "Pilih Mode Agent agy untuk kesimpulan berbasis nash klasik.", "citation": "metodologi/02_ushul-ifta/standar-ushul-ifta.md"},
-        {"stage": "5. Ahli Metodologi — MUI", "agentId": "metodologi_mui", "bubble": "Analisis wasathiyah & konteks Indonesia (aktif penuh di Mode Agent agy).", "detail": "Pilih Mode Agent agy untuk rekomendasi fatwa versi MUI.", "citation": "metodologi/03_mui/standar-mui.md"},
-        {"stage": "6. Sintesis & Tarjih Final (Pimpinan Metodologi)", "agentId": "pimpinan_metodologi", "bubble": "Sintesis 3 Ahli Metodologi & Tarjih Final (aktif penuh di Mode Agent agy).", "detail": "Pimpinan Ahli Metodologi menetapkan sintesis akhir.", "citation": "agent/agent-pimpinan-metodologi/SKILL.md"},
-        {"stage": "7. Penyusunan Karya Tulis Ilmiah Final", "agentId": "notulis", "bubble": f"Pratinjau DB \"{topic}\" selesai. Gunakan Mode Agent agy untuk sidang 27 Agent penuh!", "detail": "Karya Tulis Ilmiah lengkap disusun di Mode Agent agy.", "citation": "metodologi/hasil/format-final.md"},
-    ]
-    return {"topic": topic, "ar_query": ar_query, "steps": steps}
-
-
 class AuditoriumHandler(SimpleHTTPRequestHandler):
     def __init__(self, *args, **kwargs):
         super().__init__(*args, directory=BASE_DIR, **kwargs)
 
+    def _send_json(self, data, status=200):
+        body = json.dumps(data, ensure_ascii=False).encode("utf-8")
+        self.send_response(status)
+        self.send_header("Content-Type", "application/json; charset=utf-8")
+        self.send_header("Content-Length", str(len(body)))
+        self.end_headers()
+        self.wfile.write(body)
+
     def do_GET(self):
         parsed = urllib.parse.urlparse(self.path)
+        if parsed.path == "/api/queue":
+            self._send_json(QUEUE_MANAGER.get_snapshot())
+            return
+
         if parsed.path == "/api/hasil-list":
             hasil_root = os.path.join(WORKSPACE_ROOT, "hasil")
             items = []
@@ -699,12 +932,30 @@ class AuditoriumHandler(SimpleHTTPRequestHandler):
                         mds = [f for f in os.listdir(full) if f.endswith(".md")]
                         if mds:
                             items.append({"folder": entry, "md": mds[0]})
-            body = json.dumps(items, ensure_ascii=False).encode("utf-8")
+            self._send_json(items)
+            return
+
+        if parsed.path == "/api/download-md":
+            qs = urllib.parse.parse_qs(parsed.query)
+            folder = (qs.get("folder", [""])[0] or "").strip()
+            hasil_root = os.path.join(WORKSPACE_ROOT, "hasil")
+            if not folder or "/" in folder or "\\" in folder or ".." in folder:
+                self.send_error(404, "Folder hasil tidak valid.")
+                return
+            target_dir = os.path.join(hasil_root, folder)
+            mds = [f for f in os.listdir(target_dir) if f.endswith(".md")] if os.path.isdir(target_dir) else []
+            if not mds:
+                self.send_error(404, "File karya tulis .md tidak ditemukan di folder hasil.")
+                return
+            md_path = os.path.join(target_dir, mds[0])
+            with open(md_path, "rb") as f:
+                md_bytes = f.read()
             self.send_response(200)
-            self.send_header("Content-Type", "application/json; charset=utf-8")
-            self.send_header("Content-Length", str(len(body)))
+            self.send_header("Content-Type", "text/markdown; charset=utf-8")
+            self.send_header("Content-Disposition", f'attachment; filename="{mds[0]}"')
+            self.send_header("Content-Length", str(len(md_bytes)))
             self.end_headers()
-            self.wfile.write(body)
+            self.wfile.write(md_bytes)
             return
 
         if parsed.path == "/api/download-pdf":
@@ -749,21 +1000,25 @@ class AuditoriumHandler(SimpleHTTPRequestHandler):
 
         if parsed.path == "/api/musyawarah-stream":
             qs = urllib.parse.parse_qs(parsed.query)
-            topic = (qs.get("topic", ["Hukum Rokok"])[0] or "Hukum Rokok").strip()
+            job_id = (qs.get("job_id", [""])[0] or "").strip()
+            topic = (qs.get("topic", [""])[0] or "").strip()
             ar_q = (qs.get("ar_query", [""])[0] or "").strip()
 
-            topic_key = topic.lower()
-            with ACTIVE_TOPICS_LOCK:
-                if topic_key in ACTIVE_TOPICS:
-                    self.send_response(200)
-                    self.send_header("Content-Type", "text/event-stream; charset=utf-8")
-                    self.send_header("Cache-Control", "no-cache")
-                    self.end_headers()
-                    msg = {"type": "done", "topic": topic, "ar_query": ar_q, "note": "Sidang topik ini sedang berjalan."}
-                    self.wfile.write(f"data: {json.dumps(msg, ensure_ascii=False)}\n\n".encode("utf-8"))
-                    self.wfile.flush()
-                    return
-                ACTIVE_TOPICS.add(topic_key)
+            if not job_id:
+                if topic:
+                    job_summary, _ = QUEUE_MANAGER.enqueue(topic, ar_q)
+                    job_id = job_summary["id"]
+                else:
+                    job_id = QUEUE_MANAGER.get_active_job_id() or ""
+
+            if not job_id:
+                self.send_error(404, "Tidak ada topik musyawarah yang aktif.")
+                return
+
+            job_summary, past_events, sub_q, is_terminal = QUEUE_MANAGER.subscribe(job_id)
+            if not job_summary:
+                self.send_error(404, "ID antrian musyawarah tidak ditemukan.")
+                return
 
             self.send_response(200)
             self.send_header("Content-Type", "text/event-stream; charset=utf-8")
@@ -771,25 +1026,19 @@ class AuditoriumHandler(SimpleHTTPRequestHandler):
             self.send_header("Connection", "keep-alive")
             self.end_headers()
 
-            ev_queue = queue.Queue()
-
-            def emit(obj):
-                ev_queue.put(obj)
-
-            def guarded_worker():
-                try:
-                    stream_agy_musyawarah(topic, ar_q, emit)
-                finally:
-                    with ACTIVE_TOPICS_LOCK:
-                        ACTIVE_TOPICS.discard(topic_key)
-
-            worker = threading.Thread(target=guarded_worker, daemon=True)
-            worker.start()
-
             try:
+                init_ev = {"type": "job_info", "job": job_summary}
+                self.wfile.write(f"data: {json.dumps(init_ev, ensure_ascii=False)}\n\n".encode("utf-8"))
+                for ev in past_events:
+                    self.wfile.write(f"data: {json.dumps(ev, ensure_ascii=False)}\n\n".encode("utf-8"))
+                self.wfile.flush()
+
+                if is_terminal or sub_q is None:
+                    return
+
                 while True:
                     try:
-                        obj = ev_queue.get(timeout=20)
+                        obj = sub_q.get(timeout=20)
                     except queue.Empty:
                         self.wfile.write(b": keepalive\n\n")
                         self.wfile.flush()
@@ -797,31 +1046,63 @@ class AuditoriumHandler(SimpleHTTPRequestHandler):
                     data = f"data: {json.dumps(obj, ensure_ascii=False)}\n\n".encode("utf-8")
                     self.wfile.write(data)
                     self.wfile.flush()
-                    if obj.get("type") == "done":
+                    if obj.get("type") in ("done", "error"):
                         break
-            except BrokenPipeError:
+            except (BrokenPipeError, ConnectionResetError):
                 pass
+            finally:
+                QUEUE_MANAGER.unsubscribe(job_id, sub_q)
             return
 
         super().do_GET()
 
+    def _read_json_body(self):
+        length = int(self.headers.get("Content-Length", "0"))
+        raw = self.rfile.read(length).decode("utf-8", "ignore")
+        try:
+            return json.loads(raw) if raw else {}
+        except Exception:
+            return {}
+
     def do_POST(self):
-        if self.path == "/api/musyawarah":
-            length = int(self.headers.get("Content-Length", "0"))
-            raw = self.rfile.read(length).decode("utf-8", "ignore")
-            try:
-                payload = json.loads(raw) if raw else {}
-            except Exception:
-                payload = {}
-            topic = str(payload.get("topic", "")).strip() or "Hukum Rokok"
+        parsed = urllib.parse.urlparse(self.path)
+        if parsed.path == "/api/queue":
+            payload = self._read_json_body()
+            topic = str(payload.get("topic", "")).strip()
+            if not topic:
+                self._send_json({"error": "Topik tidak boleh kosong."}, status=400)
+                return
             ar_q = str(payload.get("ar_query", "")).strip()
-            result = build_fast_db_session(topic, ar_q)
-            body = json.dumps(result, ensure_ascii=False).encode("utf-8")
-            self.send_response(200)
-            self.send_header("Content-Type", "application/json; charset=utf-8")
-            self.send_header("Content-Length", str(len(body)))
-            self.end_headers()
-            self.wfile.write(body)
+            job_summary, already_exists = QUEUE_MANAGER.enqueue(topic, ar_q)
+            self._send_json({
+                "job": job_summary,
+                "already_exists": already_exists,
+                "queue": QUEUE_MANAGER.get_snapshot(),
+            })
+            return
+
+        if parsed.path == "/api/queue/cancel":
+            payload = self._read_json_body()
+            job_id = str(payload.get("id", "")).strip()
+            cancelled = QUEUE_MANAGER.cancel(job_id)
+            self._send_json({
+                "cancelled": cancelled,
+                "queue": QUEUE_MANAGER.get_snapshot(),
+            })
+            return
+
+        self.send_error(404, "Not Found")
+
+    def do_DELETE(self):
+        parsed = urllib.parse.urlparse(self.path)
+        if parsed.path == "/api/queue":
+            qs = urllib.parse.parse_qs(parsed.query)
+            job_id = (qs.get("id", [""])[0] or "").strip()
+            cancelled = QUEUE_MANAGER.cancel(job_id)
+            self._send_json({
+                "cancelled": cancelled,
+                "queue": QUEUE_MANAGER.get_snapshot(),
+            })
             return
         self.send_error(404, "Not Found")
 
@@ -830,9 +1111,10 @@ class AuditoriumHandler(SimpleHTTPRequestHandler):
 
 
 def main():
+    host = os.environ.get("HOST", "0.0.0.0")
     port = int(os.environ.get("PORT", "8765"))
-    server = ThreadingHTTPServer(("127.0.0.1", port), AuditoriumHandler)
-    print(f"Auditorium 3D (32 Agent • 8 Tahap + Fatwa Kontemporer + Pengukuran + 35 Kitab) berjalan di http://127.0.0.1:{port}", flush=True)
+    server = ThreadingHTTPServer((host, port), AuditoriumHandler)
+    print(f"Auditorium 3D (32 Agent • 8 Tahap + Fatwa Kontemporer + Pengukuran + 35 Kitab) berjalan di http://{host}:{port}", flush=True)
     server.serve_forever()
 
 

@@ -82,6 +82,73 @@
     .step-pip.done { background: #10b981; }
     .step-pip.active { background: #f59e0b; }
 
+    /* Left Queue & Topic List Panel */
+    .queue-panel {
+      position: fixed; top: 76px; left: 16px; width: 320px; max-height: calc(100vh - 180px);
+      background: rgba(24, 18, 13, 0.9);
+      border: 1px solid rgba(212, 175, 55, 0.4);
+      backdrop-filter: blur(12px);
+      border-radius: 14px; padding: 12px 14px;
+      z-index: 20; display: flex; flex-direction: column;
+      box-shadow: 0 12px 32px rgba(0,0,0,0.55);
+      transition: max-height 0.25s ease;
+    }
+    .queue-panel.collapsed { max-height: 46px; overflow: hidden; }
+    .queue-header {
+      display: flex; justify-content: space-between; align-items: center;
+      margin-bottom: 10px; flex-shrink: 0;
+    }
+    .queue-header h3 { font-size: 13.5px; color: #fef3c7; font-weight: 700; }
+    .queue-toggle {
+      background: #3b2c20; color: #f5efe6; border: 1px solid #574230;
+      padding: 3px 8px; border-radius: 6px; font-size: 11px; cursor: pointer;
+    }
+    .queue-scroll { overflow-y: auto; display: flex; flex-direction: column; gap: 10px; padding-right: 2px; }
+    .queue-section-title {
+      font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.5px;
+      color: #d4af37; display: flex; justify-content: space-between; align-items: center;
+      margin-bottom: 4px;
+    }
+    .queue-count {
+      background: rgba(212, 175, 55, 0.18); color: #fef3c7;
+      padding: 1px 7px; border-radius: 999px; font-size: 10px;
+    }
+    .queue-list { display: flex; flex-direction: column; gap: 6px; }
+    .queue-empty { font-size: 11px; color: #8c7a66; font-style: italic; padding: 4px 2px; }
+    .queue-item {
+      background: rgba(39, 29, 21, 0.85);
+      border: 1px solid rgba(212, 175, 55, 0.22);
+      border-radius: 9px; padding: 8px 10px;
+      font-size: 12px; transition: border-color 0.2s, background 0.2s;
+    }
+    .queue-item.running { border-color: #f59e0b; background: rgba(66, 42, 17, 0.72); }
+    .queue-item.watching { box-shadow: inset 0 0 0 1px #10b981; }
+    .queue-item-top { display: flex; justify-content: space-between; align-items: flex-start; gap: 6px; }
+    .queue-item-title { font-weight: 600; color: #fef3c7; line-height: 1.35; word-break: break-word; }
+    .queue-item-meta { font-size: 10.5px; color: #cbbba6; margin-top: 3px; line-height: 1.35; }
+    .queue-actions { display: flex; gap: 4px; flex-shrink: 0; }
+    .btn-mini {
+      padding: 3px 7px; font-size: 10px; border-radius: 5px; font-weight: 600;
+      background: #3b2c20; color: #f5efe6; border: 1px solid #574230;
+    }
+    .btn-mini.emerald { background: #059669; color: #ecfdf5; border-color: #10b981; }
+    .btn-mini.danger { background: #7f1d1d; color: #fee2e2; border-color: #ef4444; }
+    .badge-live {
+      display: inline-block; font-size: 9.5px; font-weight: 700;
+      padding: 1px 6px; border-radius: 999px;
+      background: rgba(245, 158, 11, 0.25); color: #fcd34d; border: 1px solid rgba(245, 158, 11, 0.5);
+    }
+    .badge-done {
+      display: inline-block; font-size: 9.5px; font-weight: 700;
+      padding: 1px 6px; border-radius: 999px;
+      background: rgba(16, 185, 129, 0.2); color: #6ee7b7; border: 1px solid rgba(16, 185, 129, 0.4);
+    }
+    .badge-err {
+      display: inline-block; font-size: 9.5px; font-weight: 700;
+      padding: 1px 6px; border-radius: 999px;
+      background: rgba(239, 68, 68, 0.2); color: #fca5a5; border: 1px solid rgba(239, 68, 68, 0.45);
+    }
+
     /* Bottom Input & Controls */
     .bottom-dock {
       position: fixed; bottom: 14px; left: 16px; right: 16px;
@@ -175,6 +242,44 @@
     </div>
   </div>
 
+  <div class="queue-panel" id="queue-panel">
+    <div class="queue-header">
+      <h3>Daftar Tema &amp; Antrian</h3>
+      <button class="queue-toggle" id="btn-toggle-queue" title="Sembunyikan / Tampilkan Daftar">Minimize</button>
+    </div>
+    <div class="queue-scroll">
+      <div>
+        <div class="queue-section-title">
+          <span>Sedang Dibahas</span>
+          <span class="queue-count" id="count-active">0</span>
+        </div>
+        <div class="queue-list" id="list-active">
+          <div class="queue-empty">Belum ada tema yang sedang dibahas.</div>
+        </div>
+      </div>
+
+      <div>
+        <div class="queue-section-title">
+          <span>Menunggu Antrian</span>
+          <span class="queue-count" id="count-queued">0</span>
+        </div>
+        <div class="queue-list" id="list-queued">
+          <div class="queue-empty">Antrian kosong.</div>
+        </div>
+      </div>
+
+      <div>
+        <div class="queue-section-title">
+          <span>Sudah Dibahas</span>
+          <span class="queue-count" id="count-completed">0</span>
+        </div>
+        <div class="queue-list" id="list-completed">
+          <div class="queue-empty">Belum ada arsip tema selesai.</div>
+        </div>
+      </div>
+    </div>
+  </div>
+
   <div class="side-panel" id="side-panel">
     <div class="stage-badge" id="panel-stage">Siap Musyawarah</div>
     <h2 id="panel-speaker">Majlis al-Fiqh Siap Dimulai</h2>
@@ -192,10 +297,6 @@
     <div class="dock-card">
       <input id="topic-input" type="text" placeholder="Ketik topik fiqh yang ingin dibahas (cth: Zakat Fitrah, Jual Beli Online)..." value="Zakat Fitrah" />
       <input id="ar-input" type="text" placeholder="Kata kunci Arab (opsional)" />
-      <select id="mode-select" title="Pilih Mode Musyawarah">
-        <option value="agy" selected>Mode Agent agy (Real-Time)</option>
-        <option value="db">Mode Cepat (Pratinjau DB)</option>
-      </select>
       <button class="emerald" id="btn-start">Mulai Musyawarah</button>
       <button class="secondary" id="btn-prev">◀</button>
       <button class="secondary" id="btn-play">⏸ Pause</button>
@@ -739,74 +840,263 @@
 
     let activeEventSource = null;
     let lastResultFolder = '';
+    let watchedJobId = null;
 
-    async function startMusyawarah() {
-      const topic = document.getElementById('topic-input').value.trim() || 'Zakat Fitrah';
-      const ar_query = document.getElementById('ar-input').value.trim();
-      const mode = document.getElementById('mode-select').value;
+    function escapeHtml(str) {
+      return String(str || '')
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;');
+    }
 
+    async function downloadPdfForFolder(folder) {
+      const q = folder ? `?folder=${encodeURIComponent(folder)}` : '';
+      const res = await fetch(`/api/download-pdf${q}`);
+      if (!res.ok) {
+        alert('Belum ada karya tulis di folder hasil/. Jalankan Mode Agent agy terlebih dahulu.');
+        return;
+      }
+      const blob = await res.blob();
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = (folder || 'karya-tulis-musyawarah') + '.pdf';
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      URL.revokeObjectURL(url);
+    }
+
+    function connectToJobStream(job) {
+      if (!job || !job.id) return;
       stopAutoPlay();
       if (activeEventSource) {
         activeEventSource.close();
         activeEventSource = null;
       }
 
+      watchedJobId = job.id;
       Object.values(agentMap).forEach((a) => {
         a.bubbleDiv.classList.remove('visible');
         a.stripMat.emissiveIntensity = 0.3;
       });
 
-      if (mode === 'agy') {
-        session = { topic, ar_query, steps: [] };
-        currentStep = 0;
-        panelStage.textContent = 'Menghubungkan ke agy CLI...';
-        panelSpeaker.textContent = '12 Agent Bersiap (SKILL.md)';
-        panelBubble.textContent = 'Setiap agent akan dijalankan langsung via agy menggunakan SKILL.md masing-masing secara paralel.';
-        drawScreen(topic, '1. Memulai Sidang agy', '12 Agent Aktif', 'Menjalankan agent-agent via agy CLI secara real-time...', 0, 12);
+      session = { topic: job.topic, ar_query: job.ar_query || '', steps: [] };
+      currentStep = 0;
+      panelStage.textContent = job.stage || 'Menghubungkan ke agy CLI...';
+      panelSpeaker.textContent = '32 Agent Bersiap (SKILL.md)';
+      panelBubble.textContent = `Memantau sidang topik "${job.topic}"...`;
+      drawScreen(job.topic, job.stage || '1. Memulai Sidang agy', '32 Agent Aktif', 'Menjalankan sidang musyawarah secara bergantian (FIFO)...', 0, 12);
 
-        const url = `/api/musyawarah-stream?topic=${encodeURIComponent(topic)}&ar_query=${encodeURIComponent(ar_query)}`;
-        activeEventSource = new EventSource(url);
-        activeEventSource.onmessage = (ev) => {
-          const msg = JSON.parse(ev.data);
-          if (msg.type === 'thinking') {
-            const ag = agentMap[msg.agentId];
-            if (ag) {
-              ag.bubbleDiv.textContent = '⏳ ' + msg.bubble;
-              ag.bubbleDiv.classList.add('visible');
-              ag.stripMat.emissiveIntensity = 1.8;
-            }
-            panelStage.textContent = msg.stage;
-          } else if (msg.type === 'result') {
-            session.steps.push(msg.step);
-            renderStep(session.steps.length - 1);
-          } else if (msg.type === 'done') {
-            activeEventSource.close();
-            activeEventSource = null;
-            if (msg.folder) lastResultFolder = msg.folder;
-            panelStage.textContent = 'Sidang Selesai • PDF Jurnal Siap';
+      const url = `/api/musyawarah-stream?job_id=${encodeURIComponent(job.id)}`;
+      activeEventSource = new EventSource(url);
+      activeEventSource.onmessage = (ev) => {
+        const msg = JSON.parse(ev.data);
+        if (msg.type === 'job_info') {
+          if (msg.job && msg.job.folder) lastResultFolder = msg.job.folder;
+          refreshQueuePanel();
+        } else if (msg.type === 'thinking') {
+          const ag = agentMap[msg.agentId];
+          if (ag) {
+            ag.bubbleDiv.textContent = '⏳ ' + msg.bubble;
+            ag.bubbleDiv.classList.add('visible');
+            ag.stripMat.emissiveIntensity = 1.8;
           }
-        };
-        activeEventSource.onerror = () => {
-          if (activeEventSource) {
-            activeEventSource.close();
-            activeEventSource = null;
-          }
-        };
-        return;
+          panelStage.textContent = msg.stage;
+        } else if (msg.type === 'result') {
+          session.steps.push(msg.step);
+          renderStep(session.steps.length - 1);
+        } else if (msg.type === 'done') {
+          activeEventSource.close();
+          activeEventSource = null;
+          if (msg.folder) lastResultFolder = msg.folder;
+          panelStage.textContent = 'Sidang Selesai • PDF Jurnal Siap';
+          refreshQueuePanel();
+        } else if (msg.type === 'error') {
+          activeEventSource.close();
+          activeEventSource = null;
+          panelStage.textContent = 'Sidang Gagal';
+          panelBubble.textContent = msg.message || 'Terjadi kesalahan saat menjalankan sidang.';
+          refreshQueuePanel();
+        }
+      };
+      activeEventSource.onerror = () => {
+        if (activeEventSource) {
+          activeEventSource.close();
+          activeEventSource = null;
+        }
+      };
+      refreshQueuePanel();
+    }
+
+    function renderQueueSnapshot(data) {
+      const activeList = document.getElementById('list-active');
+      const queuedList = document.getElementById('list-queued');
+      const completedList = document.getElementById('list-completed');
+      const countActive = document.getElementById('count-active');
+      const countQueued = document.getElementById('count-queued');
+      const countCompleted = document.getElementById('count-completed');
+
+      const active = data.active;
+      const queued = data.queued || [];
+      const completed = data.completed || [];
+
+      countActive.textContent = active ? '1' : '0';
+      countQueued.textContent = String(queued.length);
+      countCompleted.textContent = String(completed.length);
+
+      if (active) {
+        const isWatching = watchedJobId === active.id;
+        activeList.innerHTML = `
+          <div class="queue-item running ${isWatching ? 'watching' : ''}">
+            <div class="queue-item-top">
+              <div class="queue-item-title">${escapeHtml(active.topic)}</div>
+              <div class="queue-actions">
+                <span class="badge-live">AKTIF</span>
+                ${!isWatching ? `<button class="btn-mini emerald" data-watch-id="${escapeHtml(active.id)}">Pantau</button>` : ''}
+              </div>
+            </div>
+            <div class="queue-item-meta">${escapeHtml(active.stage || 'Sedang berjalan...')} • ${active.step_count || 0} langkah</div>
+          </div>
+        `;
+      } else {
+        activeList.innerHTML = '<div class="queue-empty">Belum ada tema yang sedang dibahas.</div>';
       }
 
-      panelStage.textContent = 'Menelusuri 35 Kitab...';
-      panelSpeaker.textContent = 'Memproses Musyawarah...';
+      if (queued.length > 0) {
+        queuedList.innerHTML = queued.map((item, idx) => `
+          <div class="queue-item">
+            <div class="queue-item-top">
+              <div class="queue-item-title">#${idx + 1} ${escapeHtml(item.topic)}</div>
+              <div class="queue-actions">
+                <button class="btn-mini danger" data-cancel-id="${escapeHtml(item.id)}" title="Batalkan dari antrian">✕</button>
+              </div>
+            </div>
+            <div class="queue-item-meta">Menunggu giliran • masuk ${escapeHtml(item.created_at || '')}</div>
+          </div>
+        `).join('');
+      } else {
+        queuedList.innerHTML = '<div class="queue-empty">Antrian kosong.</div>';
+      }
 
+      if (completed.length > 0) {
+        completedList.innerHTML = completed.map((item) => {
+          const isErr = item.status === 'error';
+          const badge = isErr ? '<span class="badge-err">GAGAL</span>' : '<span class="badge-done">SELESAI</span>';
+          const pdfBtn = item.folder ? `<button class="btn-mini emerald" data-pdf-folder="${escapeHtml(item.folder)}" title="Unduh PDF Jurnal">PDF</button>` : '';
+          const mdBtn = item.folder ? `<button class="btn-mini" data-md-folder="${escapeHtml(item.folder)}" title="Unduh Markdown (.md)">MD</button>` : '';
+          const replayBtn = item.source === 'session' && !isErr
+            ? `<button class="btn-mini" data-watch-id="${escapeHtml(item.id)}">Lihat</button>`
+            : '';
+          const metaText = item.folder
+            ? `Folder: ${escapeHtml(item.folder)}`
+            : escapeHtml(item.stage || '');
+          return `
+            <div class="queue-item">
+              <div class="queue-item-top">
+                <div class="queue-item-title">${escapeHtml(item.topic)}</div>
+                <div class="queue-actions">${badge}${replayBtn}${mdBtn}${pdfBtn}</div>
+              </div>
+              <div class="queue-item-meta">${metaText}</div>
+            </div>
+          `;
+        }).join('');
+      } else {
+        completedList.innerHTML = '<div class="queue-empty">Belum ada arsip tema selesai.</div>';
+      }
+
+      // Auto-follow newly started active job if nothing is currently streaming
+      if (active && !activeEventSource && watchedJobId !== active.id) {
+        const wasWatchingCompleted = completed.some((c) => c.id === watchedJobId);
+        if (!watchedJobId || wasWatchingCompleted) {
+          connectToJobStream(active);
+        }
+      }
+    }
+
+    async function refreshQueuePanel() {
       try {
-        const res = await fetch('/api/musyawarah', {
+        const res = await fetch('/api/queue');
+        if (!res.ok) return;
+        const data = await res.json();
+        renderQueueSnapshot(data);
+      } catch (_) {}
+    }
+
+    document.getElementById('btn-toggle-queue').addEventListener('click', () => {
+      const panel = document.getElementById('queue-panel');
+      const btn = document.getElementById('btn-toggle-queue');
+      panel.classList.toggle('collapsed');
+      btn.textContent = panel.classList.contains('collapsed') ? 'Expand' : 'Minimize';
+    });
+
+    document.getElementById('queue-panel').addEventListener('click', async (e) => {
+      const watchId = e.target.getAttribute('data-watch-id');
+      if (watchId) {
+        const res = await fetch('/api/queue');
+        if (res.ok) {
+          const data = await res.json();
+          const all = [data.active, ...(data.queued || []), ...(data.completed || [])].filter(Boolean);
+          const found = all.find((x) => x.id === watchId);
+          if (found) connectToJobStream(found);
+        }
+        return;
+      }
+      const cancelId = e.target.getAttribute('data-cancel-id');
+      if (cancelId) {
+        await fetch('/api/queue/cancel', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ topic, ar_query })
+          body: JSON.stringify({ id: cancelId }),
         });
-        session = await res.json();
-        renderStep(0);
-        startAutoPlay();
+        refreshQueuePanel();
+        return;
+      }
+      const pdfFolder = e.target.getAttribute('data-pdf-folder');
+      if (pdfFolder) {
+        const btn = e.target;
+        const old = btn.textContent;
+        btn.textContent = '...';
+        try {
+          await downloadPdfForFolder(pdfFolder);
+        } finally {
+          btn.textContent = old;
+        }
+        return;
+      }
+      const mdFolder = e.target.getAttribute('data-md-folder');
+      if (mdFolder) {
+        window.location.href = `/api/download-md?folder=${encodeURIComponent(mdFolder)}`;
+      }
+    });
+
+    async function startMusyawarah() {
+      const topic = document.getElementById('topic-input').value.trim() || 'Zakat Fitrah';
+      const ar_query = document.getElementById('ar-input').value.trim();
+
+      try {
+        const res = await fetch('/api/queue', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ topic, ar_query }),
+        });
+        const data = await res.json();
+        if (!res.ok) {
+          alert(data.error || 'Gagal menambahkan ke antrian.');
+          return;
+        }
+        if (data.queue) renderQueueSnapshot(data.queue);
+        const job = data.job;
+        if (job.status === 'running' || (!activeEventSource && !data.queue?.active)) {
+          connectToJobStream(job);
+        } else {
+          panelStage.textContent = `Antrian #${job.queue_position || '-'}`;
+          panelSpeaker.textContent = job.topic;
+          panelBubble.textContent = data.already_exists
+            ? `Topik "${job.topic}" sudah ada di daftar aktif/antrian.`
+            : `Topik "${job.topic}" ditambahkan ke antrian (#${job.queue_position || '-'}). Akan dibahas otomatis setelah sidang aktif selesai.`;
+        }
       } catch (err) {
         panelStage.textContent = 'Error Koneksi';
         panelBubble.textContent = 'Pastikan server.py sedang berjalan: ' + err.message;
@@ -828,21 +1118,7 @@
       const oldTxt = btn.textContent;
       btn.textContent = '⏳ Membuat PDF...';
       try {
-        const q = lastResultFolder ? `?folder=${encodeURIComponent(lastResultFolder)}` : '';
-        const res = await fetch(`/api/download-pdf${q}`);
-        if (!res.ok) {
-          alert('Belum ada karya tulis di folder hasil/. Jalankan Mode Agent agy terlebih dahulu.');
-          return;
-        }
-        const blob = await res.blob();
-        const url = URL.createObjectURL(blob);
-        const a = document.createElement('a');
-        a.href = url;
-        a.download = (lastResultFolder || 'karya-tulis-musyawarah') + '.pdf';
-        document.body.appendChild(a);
-        a.click();
-        a.remove();
-        URL.revokeObjectURL(url);
+        await downloadPdfForFolder(lastResultFolder);
       } catch (err) {
         alert('Gagal mengunduh PDF: ' + err.message);
       } finally {
@@ -901,6 +1177,9 @@
       labelRenderer.render(scene, camera);
     }
     animate();
+
+    refreshQueuePanel();
+    setInterval(refreshQueuePanel, 2500);
   </script>
 </body>
 </html>
