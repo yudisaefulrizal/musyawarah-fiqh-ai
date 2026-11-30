@@ -634,7 +634,7 @@
       sctx.fillRect(30, 30, 1340, 102);
       sctx.fillStyle = '#fde68a';
       sctx.font = 'bold 30px sans-serif';
-      sctx.fillText('مجلس الفقه  •  MUSYAWARAH FIQH (46 AGENT • 9 TAHAP)', 54, 72);
+      sctx.fillText('مجلس الفقه  •  MUSYAWARAH FIQH (51 AGENT • 9 TAHAP)', 54, 72);
       sctx.fillStyle = '#ffffff';
       sctx.font = 'bold 34px sans-serif';
       sctx.fillText(`Topik: ${topic || 'Menunggu Topik...'}`, 54, 114);
@@ -748,6 +748,13 @@
       { id: 'hanafi', name: 'Mazhab Hanafi', role: '5 Kitab Mu\'tamad', color: 0x059669, robe: 0x065f46, pos: [-1.15, 0, 4.35], rotY: 3.0 },
       { id: 'maliki', name: 'Mazhab Maliki', role: '5 Kitab Mu\'tamad', color: 0x14b8a6, robe: 0x115e59, pos: [1.15, 0, 4.35], rotY: -3.0 },
       { id: 'hanbali', name: 'Mazhab Hanbali', role: '5 Kitab Mu\'tamad', color: 0x34d399, robe: 0x047857, pos: [3.4, 0, 3.6], rotY: -2.75 },
+
+      // 4B. Tim Ushul Fiqh (Tengah-Selatan — Ketua di depan + 4 Spesialis Kitab Ushul tepat di belakangnya)
+      { id: 'ushul_ketua', name: 'Ketua Tim Ushul Fiqh', role: 'Sintesis 4 Kitab Ushul', color: 0xf59e0b, robe: 0x78350f, pos: [0, 0, 7.1], rotY: Math.PI },
+      { id: 'ushul_risalah', name: 'Ushul: Al-Risalah', role: 'Imam al-Syafi\'i (Dilalah)', color: 0xfbbf24, robe: 0x92400e, ...expertArc(-20, 10.6) },
+      { id: 'ushul_raudhah', name: 'Ushul: Raudhah al-Nazhir', role: 'Ibn Qudamah (Qiyas)', color: 0xfbbf24, robe: 0x92400e, ...expertArc(-7, 10.6) },
+      { id: 'ushul_muwafaqat', name: 'Ushul: Al-Muwafaqat', role: 'al-Syathibi (Maqashid)', color: 0xfbbf24, robe: 0x92400e, ...expertArc(7, 10.6) },
+      { id: 'ushul_qawaid', name: 'Ushul: Al-Qawa\'id', role: 'Ibn Rajab (Qawa\'id)', color: 0xfbbf24, robe: 0x92400e, ...expertArc(20, 10.6) },
 
       // 5. Tim Metodologi (Sayap Kanan-Atas — Pimpinan di depan + 3 Ahli Metodologi tepat di belakangnya)
       { id: 'pimpinan_metodologi', name: 'Pimpinan Ahli Metodologi', role: 'Ketua Dewan Tarjih', color: 0xe879f9, robe: 0x6b21a8, pos: [5.8, 0, -2.4], rotY: -0.72 },

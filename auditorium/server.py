@@ -401,6 +401,13 @@ HADITS_KITAB_SPECS = [
     ("hadits_ahmad", "agent-hadits-ahmad", "Musnad Ahmad", "07_Musnad-Ahmad_md"),
 ]
 
+USHUL_KITAB_SPECS = [
+    ("ushul_risalah", "agent-ushul-risalah", "Al-Risalah (Dilalah & Ta'arudh)", "01_Al-Risalah_Imam-Syafii_md"),
+    ("ushul_raudhah", "agent-ushul-raudhah", "Raudhah al-Nazhir (Qiyas & 'Illah)", "02_Raudhah-al-Nazhir_Ibn-Qudamah_md"),
+    ("ushul_muwafaqat", "agent-ushul-muwafaqat", "Al-Muwafaqat (Maqashid & Maslahah)", "03_Al-Muwafaqat_al-Syathibi_md"),
+    ("ushul_qawaid", "agent-ushul-qawaid", "Al-Qawa'id Ibn Rajab (Qawa'id Fiqhiyyah)", "04_Al-Qawaid_Ibn-Rajab_md"),
+]
+
 AGENT_SKILL_MAP = {
     "pimpinan": ("agent-pimpinan-musyawarah", None),
     "tafsir": ("agent-ahli-tafsir", "kitab-tafsir"),
@@ -415,6 +422,7 @@ AGENT_SKILL_MAP = {
     "metodologi_iifa": ("agent-metodologi-iifa-oki", None),
     "metodologi_mui": ("agent-metodologi-mui", None),
     "pimpinan_metodologi": ("agent-pimpinan-metodologi", None),
+    "ushul_ketua": ("agent-ushul-ketua", None),
     "notulis": ("agent-notulis", None),
     "asisten_peninjau": ("agent-asisten-peninjau", None),
 }
@@ -422,6 +430,8 @@ for _hid, _hfolder, _hlabel, _hkitab in HADITS_KITAB_SPECS:
     AGENT_SKILL_MAP[_hid] = (_hfolder, "kitab-hadits-utama")
 for _tid, _tfolder, _tlabel, _tkitab in TAFSIR_KITAB_SPECS:
     AGENT_SKILL_MAP[_tid] = (_tfolder, "kitab-tafsir")
+for _uid, _ufolder, _ulabel, _ukitab in USHUL_KITAB_SPECS:
+    AGENT_SKILL_MAP[_uid] = (_ufolder, "kitab-ushul-fiqh")
 for _code, (_label, _slug, _jdom, _jkw) in EXPERT_DOMAINS.items():
     for _role in ("pro", "kontra", "pimpinan"):
         AGENT_SKILL_MAP[f"ahli_{_code}_{_role}"] = (f"agent-ahli-{_slug}-{_role}", _jdom)
@@ -1259,6 +1269,51 @@ def stream_agy_musyawarah(topic: str, explicit_ar: str, emit):
     dalil_ctx = "\n".join(f"- {k}: {v['detail']} ({v['citation']})" for k, v in dalil_results.items())
     mazhab_ctx = "\n".join(f"- {k}: {v['detail']} ({v['citation']})" for k, v in mazhab_results.items())
 
+    # Tahap 5B (Paralel): Tim Ushul Fiqh (4 Spesialis Kitab Ushul -> Ketua Tim Ushul Fiqh tanpa pegang kitab)
+    for uid, _, ulabel, _ in USHUL_KITAB_SPECS:
+        emit({"type": "thinking", "agentId": uid, "stage": f"5B. Ushul Fiqh — {ulabel}", "bubble": f"Mengkaji {ulabel}..."})
+
+    ushul_book_results = {}
+
+    def run_ushul_book(uid, ulabel, ukitab):
+        hits = search_category_db("kitab-ushul-fiqh", ar_query, 4, kitab_filter=ukitab)
+        ctx = "\n".join(f"- {h['kitab']} ({h['page']} | {h['file']}): {h['excerpt']}" for h in hits) or f"Tidak ada cuplikan langsung untuk '{ar_query}' di {ulabel}."
+        return run_agy_agent(
+            uid,
+            f"5B. Ushul Fiqh — {ulabel}",
+            (
+                f"Topik: \"{topic}\" ({ar_query}).\n"
+                f"Anda adalah spesialis eksklusif kitab **{ulabel}**.\n"
+                f"Dalil Pokok:\n{dalil_ctx}\n\n"
+                f"Hasil pencarian khusus pada `{ukitab}`:\n{ctx}\n\n"
+                f"Analisis kaidah ushul/maqashid/qiyas/qawa'id yang paling relevan dari kitab Anda. WAJIB salin TEKS ARAB ASLI (ibarat kitab secara verbatim, 1-3 kalimat kunci) persis dari cuplikan di atas disertai terjemahan bahasa Indonesianya, Juz, dan halaman — DILARANG mengarang teks Arab."
+            ),
+        )
+
+    with ThreadPoolExecutor(max_workers=4) as ex:
+        fut_u = {ex.submit(run_ushul_book, uid, ulabel, ukitab): (uid, ulabel) for uid, _, ulabel, ukitab in USHUL_KITAB_SPECS}
+        for fut in as_completed(fut_u):
+            uid, ulabel = fut_u[fut]
+            res_u = fut.result()
+            ushul_book_results[ulabel] = res_u
+            emit({"type": "result", "step": res_u})
+
+    emit({"type": "thinking", "agentId": "ushul_ketua", "stage": "5B. Sintesis Ketua Tim Ushul Fiqh", "bubble": "Mensintesis 4 kitab Ushul Fiqh (Al-Risalah, Raudhah, Muwafaqat, Qawa'id)..."})
+    ushul_books_ctx = "\n\n".join(
+        f"### {ulabel}\n{res_u['detail']} ({res_u['citation']})"
+        for ulabel, res_u in ushul_book_results.items()
+    )
+    ushul_res = run_agy_agent(
+        "ushul_ketua",
+        "5B. Sintesis Ketua Tim Ushul Fiqh",
+        (
+            f"Topik: \"{topic}\" ({ar_query}).\n"
+            f"Sebagai Ketua Tim Ushul Fiqh (tanpa memegang kitab khusus), sintesiskan laporan dari 4 Spesialis Kitab Ushul Fiqh berikut:\n\n{ushul_books_ctx}\n\n"
+            f"Rumuskan kerangka istinbath ushuli yang terpadu (dilalah lafaz, qiyas/'illah, maqashid al-syari'ah, dan qawa'id fiqhiyyah) serta pertahankan kutipan teks Arab asli (verbatim) terkuat beserta terjemahannya."
+        ),
+    )
+    emit({"type": "result", "step": ushul_res})
+
     # Tahap 6 (Paralel): Ahli Fatwa Kontemporer (arsip PDF + referensi-link-fatwa.md) & Ahli Pengukuran (Logika Ukur)
     emit({"type": "thinking", "agentId": "fatwa_kontemporer", "stage": "6. Penelusuran Fatwa Kontemporer", "bubble": "Menelusuri arsip IIFA 2024 & fatwa resmi (PDF / referensi-link-fatwa.md)..."})
     emit({"type": "thinking", "agentId": "pengukuran", "stage": "6. Logika Ukur & Audit Ambang Batas", "bubble": "Memetakan ambang batas hukum & memeriksa kecukupan satuan ukuran..."})
@@ -1379,6 +1434,7 @@ def stream_agy_musyawarah(topic: str, explicit_ar: str, emit):
         f"Fakta Panel Ahl al-Khibrah (Putaran 1 & Klarifikasi Putaran 2 bila ada):\n{expert_ctx}\n\n"
         f"Dalil Pokok:\n{dalil_ctx}\n\n"
         f"Pendapat 4 Mazhab:\n{mazhab_ctx}\n\n"
+        f"Analisis Tim Ushul Fiqh (Al-Risalah, Raudhah al-Nazhir, Al-Muwafaqat, Al-Qawa'id):\n{ushul_res['detail']} ({ushul_res['citation']})\n\n"
         f"Tinjauan Fatwa Kontemporer yang Sudah Ada (`referensi-fatwa/referensi-link-fatwa.md`):\n{fatwa_res['detail']} ({fatwa_res['citation']})\n\n"
         f"Operasionalisasi Pengukuran & Batasan Konkret (Ahli Pengukuran):\n{ukur_res['detail']} ({ukur_res['citation']})"
     )
