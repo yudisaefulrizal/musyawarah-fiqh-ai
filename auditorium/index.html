@@ -634,7 +634,7 @@
       sctx.fillRect(30, 30, 1340, 102);
       sctx.fillStyle = '#fde68a';
       sctx.font = 'bold 30px sans-serif';
-      sctx.fillText('مجلس الفقه  •  MUSYAWARAH FIQH (40 AGENT • 9 TAHAP)', 54, 72);
+      sctx.fillText('مجلس الفقه  •  MUSYAWARAH FIQH (46 AGENT • 9 TAHAP)', 54, 72);
       sctx.fillStyle = '#ffffff';
       sctx.font = 'bold 34px sans-serif';
       sctx.fillText(`Topik: ${topic || 'Menunggu Topik...'}`, 54, 114);
@@ -724,7 +724,7 @@
       { id: 'notulis', name: 'Notulis Sidang', role: 'Penyusun Risalah', color: 0xf59e0b, robe: 0x451a03, pos: [1.45, 0.55, -5.45], rotY: 0 },
       { id: 'asisten_peninjau', name: 'Asisten Peninjau', role: 'Peninjau Fundamental PDF', color: 0x38bdf8, robe: 0x1e293b, pos: [2.75, 0.55, -5.85], rotY: -0.2 },
       // Sayap Kiri — Dalil, Fatwa Kontemporer & Pengukuran (Sky Blue / Cyan / Amber — simetris 4 kursi dengan Sayap Kanan)
-      { id: 'tafsir', name: 'Ahli Tafsir', role: '6 Kitab Tafsir Induk', color: 0x38bdf8, robe: 0x0c4a6e, pos: [-6.0, 0, -2.2], rotY: 0.68 },
+      { id: 'tafsir', name: 'Ketua Panel Tafsir', role: 'Sintesis 6 Kitab Tafsir', color: 0x38bdf8, robe: 0x0c4a6e, pos: [-6.0, 0, -2.2], rotY: 0.68 },
       { id: 'hadits', name: 'Ketua Panel Hadits', role: 'Ahli Takhrij (7 Kitab)', color: 0x0ea5e9, robe: 0x075985, pos: [-7.5, 0, -0.5], rotY: 0.82 },
       { id: 'fatwa_kontemporer', name: 'Ahli Fatwa Kontemporer', role: 'Penelusur Fatwa & Arsip Link', color: 0x22d3ee, robe: 0x164e63, pos: [-6.1, 0, 1.2], rotY: 0.96 },
       { id: 'pengukuran', name: 'Ahli Pengukuran', role: 'Logika Ukur & Ambang Batas', color: 0xfbbf24, robe: 0x713f12, pos: [-7.8, 0, 2.5], rotY: 1.1 },
@@ -736,6 +736,13 @@
       { id: 'hadits_nasai', name: 'Hadits Nasa\'i', role: 'Sunan al-Nasa\'i', color: 0x0284c7, robe: 0x0c4a6e, ...expertArc(-116, 11.8) },
       { id: 'hadits_ibnmajah', name: 'Hadits Ibn Majah', role: 'Sunan Ibn Majah', color: 0x0284c7, robe: 0x075985, ...expertArc(-104, 11.8) },
       { id: 'hadits_ahmad', name: 'Hadits Ahmad', role: 'Musnad Ahmad', color: 0x0ea5e9, robe: 0x0369a1, ...expertArc(-92, 11.8) },
+      // Sayap Kanan-Belakang — 6 Spesialis Kitab Tafsir (1 Kitab = 1 Kursi, simetris dengan Sayap Hadits)
+      { id: 'tafsir_thabari', name: 'Tafsir al-Thabari', role: 'Jami\' al-Bayan', color: 0x38bdf8, robe: 0x0369a1, ...expertArc(98, 9.4) },
+      { id: 'tafsir_ibnkatsir', name: 'Tafsir Ibn Katsir', role: 'Tafsir al-Qur\'an al-\'Azhim', color: 0x38bdf8, robe: 0x0369a1, ...expertArc(112, 9.4) },
+      { id: 'tafsir_qurthubi', name: 'Tafsir al-Qurthubi', role: 'Al-Jami\' li Ahkam al-Qur\'an', color: 0x0ea5e9, robe: 0x075985, ...expertArc(126, 9.4) },
+      { id: 'tafsir_baghawi', name: 'Tafsir al-Baghawi', role: 'Ma\'alim al-Tanzil', color: 0x0284c7, robe: 0x0c4a6e, ...expertArc(96, 11.8) },
+      { id: 'tafsir_jalalain', name: 'Tafsir al-Jalalain', role: 'Tafsir al-Jalalain', color: 0x0284c7, robe: 0x075985, ...expertArc(112, 11.8) },
+      { id: 'tafsir_sadi', name: 'Tafsir al-Sa\'di', role: 'Taysir al-Karim al-Rahman', color: 0x0ea5e9, robe: 0x0369a1, ...expertArc(128, 11.8) },
       // Barisan Tengah — 4 Mazhab (Emerald)
       { id: 'syafii', name: 'Mazhab Syafi\'i', role: '7 Kitab Mu\'tamad', color: 0x10b981, robe: 0x064e3b, pos: [-3.5, 0, 3.85], rotY: 2.75 },
       { id: 'hanafi', name: 'Mazhab Hanafi', role: '5 Kitab Mu\'tamad', color: 0x059669, robe: 0x065f46, pos: [-1.2, 0, 4.65], rotY: 3.0 },
