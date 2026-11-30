@@ -7,6 +7,8 @@
 - 4 Dewan Metodologi (Pimpinan Metodologi hulu-hilir + 3 Ahli Metodologi: IIFA-OKI, Ushul al-Ifta', MUI)
 """
 import json
+import logging
+from logging.handlers import RotatingFileHandler
 import os
 import queue
 import re
@@ -25,6 +27,21 @@ BASE_DIR = os.path.dirname(os.path.abspath(__file__))
 WORKSPACE_ROOT = os.path.dirname(BASE_DIR)
 KITAB_ROOT = os.path.join(WORKSPACE_ROOT, "kitab-rujukan-inti")
 AGENT_ROOT = os.path.join(WORKSPACE_ROOT, "agent")
+LOG_DIR = os.path.join(BASE_DIR, "logs")
+LOG_FILE = os.path.join(LOG_DIR, "musyawarah.log")
+os.makedirs(LOG_DIR, exist_ok=True)
+
+logger = logging.getLogger("musyawarah")
+logger.setLevel(logging.INFO)
+if not logger.handlers:
+    _fmt = logging.Formatter("%(asctime)s [%(levelname)s] %(message)s", "%Y-%m-%d %H:%M:%S")
+    _fh = RotatingFileHandler(LOG_FILE, maxBytes=5 * 1024 * 1024, backupCount=3, encoding="utf-8")
+    _fh.setFormatter(_fmt)
+    _sh = logging.StreamHandler(sys.stderr)
+    _sh.setFormatter(_fmt)
+    logger.addHandler(_fh)
+    logger.addHandler(_sh)
+
 AGY_BIN = os.environ.get("AGY_BIN") or shutil.which("agy") or os.path.expanduser("~/.local/bin/agy")
 
 sys.path.insert(0, AGENT_ROOT)
@@ -312,6 +329,7 @@ class MusyawarahQueueManager:
                         "bubble": f"Memulai sidang musyawarah untuk topik \"{topic}\"...",
                     })
 
+                logger.info("Worker memulai job=%s type=%s topic=%s", job_id, job_type, topic)
                 try:
                     if job_type == "pembina_update":
                         stream_pembina_followup(folder, raw_topic, instruction, lambda obj: self._emit_to_job(job_id, obj))
@@ -321,8 +339,10 @@ class MusyawarahQueueManager:
                         if job_id in self._jobs:
                             self._jobs[job_id]["status"] = "done"
                             self._jobs[job_id]["stage"] = "Sidang Selesai"
+                    logger.info("Worker selesai job=%s topic=%s", job_id, topic)
                 except Exception as exc:
                     err_msg = str(exc)
+                    logger.exception("Worker gagal job=%s topic=%s: %s", job_id, topic, err_msg)
                     self._emit_to_job(job_id, {"type": "error", "topic": topic, "message": err_msg})
                     with self._lock:
                         if job_id in self._jobs:
@@ -519,6 +539,7 @@ def run_agy_agent(agent_id: str, stage: str, prompt_body: str, extra_format: str
         cmd.extend(["--mode", "auto"])
 
     try:
+        logger.info("Menjalankan agent=%s stage=%s allow_write=%s", agent_id, stage, allow_write)
         proc = subprocess.run(
             cmd,
             cwd=WORKSPACE_ROOT,
@@ -527,9 +548,13 @@ def run_agy_agent(agent_id: str, stage: str, prompt_body: str, extra_format: str
             timeout=910,
         )
         out = (proc.stdout or "").strip()
+        err = (proc.stderr or "").strip()
+        if proc.returncode != 0:
+            logger.warning("Agent=%s exit=%s stderr=%s", agent_id, proc.returncode, err[:500])
         if not out:
-            out = (proc.stderr or "Tidak ada output dari agy.").strip()
+            out = err or "Tidak ada output dari agy."
     except Exception as exc:
+        logger.exception("Gagal menjalankan agent=%s: %s", agent_id, exc)
         out = f"BUBBLE: Gagal menjalankan agy ({exc})\nDETAIL: {exc}\nCITATION: Error"
 
     parsed = {"BUBBLE": "", "DETAIL": "", "CITATION": "", "AHLI": "", "QUERY_EN": "", "QUERY_AR": "", "FOLLOWUP_AHLI": "", "FOLLOWUP_Q": ""}
@@ -947,8 +972,8 @@ def stream_agy_musyawarah(topic: str, explicit_ar: str, emit):
     if os.path.exists(md_target):
         try:
             pdf_journal.markdown_to_journal_pdf(md_target, os.path.join(folder_path, f"{slug}.pdf"))
-        except Exception:
-            pass
+        except Exception as exc:
+            logger.exception("Gagal membuat PDF untuk %s: %s", md_target, exc)
     emit({"type": "done", "topic": topic, "ar_query": ar_query, "folder": folder_name})
 
 
@@ -1051,6 +1076,19 @@ class AuditoriumHandler(SimpleHTTPRequestHandler):
         parsed = urllib.parse.urlparse(self.path)
         if parsed.path == "/api/queue":
             self._send_json(QUEUE_MANAGER.get_snapshot())
+            return
+
+        if parsed.path == "/api/logs":
+            qs = urllib.parse.parse_qs(parsed.query)
+            try:
+                limit = max(1, min(500, int(qs.get("lines", ["120"])[0])))
+            except Exception:
+                limit = 120
+            lines = []
+            if os.path.exists(LOG_FILE):
+                with open(LOG_FILE, "r", encoding="utf-8", errors="ignore") as f:
+                    lines = f.read().splitlines()[-limit:]
+            self._send_json({"log_file": LOG_FILE, "lines": lines})
             return
 
         if parsed.path == "/api/hasil-list":
@@ -1267,7 +1305,8 @@ def main():
     host = os.environ.get("HOST", "0.0.0.0")
     port = int(os.environ.get("PORT", "8765"))
     server = ThreadingHTTPServer((host, port), AuditoriumHandler)
-    print(f"Auditorium 3D (32 Agent • 8 Tahap + Fatwa Kontemporer + Pengukuran + 35 Kitab) berjalan di http://{host}:{port}", flush=True)
+    logger.info("Auditorium server berjalan di http://%s:%s (log: %s)", host, port, LOG_FILE)
+    print(f"Auditorium 3D berjalan di http://{host}:{port} | Log: {LOG_FILE}", flush=True)
     server.serve_forever()
 
 

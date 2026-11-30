@@ -3,6 +3,7 @@ __pycache__/
 *.py[cod]
 *.part
 .DS_Store
+auditorium/logs/
 
 # Arsip EPUB lokal (313 MB — tidak diunggah ke GitHub)
 file pub/
