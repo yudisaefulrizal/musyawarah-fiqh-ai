@@ -634,7 +634,7 @@
       sctx.fillRect(30, 30, 1340, 102);
       sctx.fillStyle = '#fde68a';
       sctx.font = 'bold 30px sans-serif';
-      sctx.fillText('مجلس الفقه  •  MUSYAWARAH FIQH (32 AGENT • 8 TAHAP)', 54, 72);
+      sctx.fillText('مجلس الفقه  •  MUSYAWARAH FIQH (40 AGENT • 9 TAHAP)', 54, 72);
       sctx.fillStyle = '#ffffff';
       sctx.font = 'bold 34px sans-serif';
       sctx.fillText(`Topik: ${topic || 'Menunggu Topik...'}`, 54, 114);
@@ -708,7 +708,7 @@
     botBar.position.y = 1.22;
     scene.add(botBar);
 
-    // 6. 30 Agent Stations (Walnut Desks + Emerald Leather Chairs + Scholars)
+    // 6. 40+ Agent Stations (Walnut Desks + Emerald Leather Chairs + Scholars)
     function expertArc(deg, R = 12.1, cz = -1.0) {
       const rad = (deg * Math.PI) / 180;
       const x = Math.sin(rad) * R;
@@ -725,9 +725,17 @@
       { id: 'asisten_peninjau', name: 'Asisten Peninjau', role: 'Peninjau Fundamental PDF', color: 0x38bdf8, robe: 0x1e293b, pos: [2.75, 0.55, -5.85], rotY: -0.2 },
       // Sayap Kiri — Dalil, Fatwa Kontemporer & Pengukuran (Sky Blue / Cyan / Amber — simetris 4 kursi dengan Sayap Kanan)
       { id: 'tafsir', name: 'Ahli Tafsir', role: '6 Kitab Tafsir Induk', color: 0x38bdf8, robe: 0x0c4a6e, pos: [-6.0, 0, -2.2], rotY: 0.68 },
-      { id: 'hadits', name: 'Ahli Hadits', role: 'Kutubus Sittah + Musnad', color: 0x0ea5e9, robe: 0x075985, pos: [-7.5, 0, -0.5], rotY: 0.82 },
+      { id: 'hadits', name: 'Ketua Panel Hadits', role: 'Ahli Takhrij (7 Kitab)', color: 0x0ea5e9, robe: 0x075985, pos: [-7.5, 0, -0.5], rotY: 0.82 },
       { id: 'fatwa_kontemporer', name: 'Ahli Fatwa Kontemporer', role: 'Penelusur Fatwa & Arsip Link', color: 0x22d3ee, robe: 0x164e63, pos: [-6.1, 0, 1.2], rotY: 0.96 },
       { id: 'pengukuran', name: 'Ahli Pengukuran', role: 'Logika Ukur & Ambang Batas', color: 0xfbbf24, robe: 0x713f12, pos: [-7.8, 0, 2.5], rotY: 1.1 },
+      // Sayap Kiri-Belakang — 7 Spesialis Kitab Hadits (1 Kitab = 1 Kursi)
+      { id: 'hadits_bukhari', name: 'Hadits Bukhari', role: 'Shahih al-Bukhari', color: 0x38bdf8, robe: 0x0369a1, ...expertArc(-126, 9.4) },
+      { id: 'hadits_muslim', name: 'Hadits Muslim', role: 'Shahih Muslim', color: 0x38bdf8, robe: 0x0369a1, ...expertArc(-112, 9.4) },
+      { id: 'hadits_abudawud', name: 'Hadits Abu Dawud', role: 'Sunan Abi Dawud', color: 0x0ea5e9, robe: 0x075985, ...expertArc(-98, 9.4) },
+      { id: 'hadits_tirmidzi', name: 'Hadits Tirmidzi', role: 'Jami\' al-Tirmidzi', color: 0x0ea5e9, robe: 0x0c4a6e, ...expertArc(-128, 11.8) },
+      { id: 'hadits_nasai', name: 'Hadits Nasa\'i', role: 'Sunan al-Nasa\'i', color: 0x0284c7, robe: 0x0c4a6e, ...expertArc(-116, 11.8) },
+      { id: 'hadits_ibnmajah', name: 'Hadits Ibn Majah', role: 'Sunan Ibn Majah', color: 0x0284c7, robe: 0x075985, ...expertArc(-104, 11.8) },
+      { id: 'hadits_ahmad', name: 'Hadits Ahmad', role: 'Musnad Ahmad', color: 0x0ea5e9, robe: 0x0369a1, ...expertArc(-92, 11.8) },
       // Barisan Tengah — 4 Mazhab (Emerald)
       { id: 'syafii', name: 'Mazhab Syafi\'i', role: '7 Kitab Mu\'tamad', color: 0x10b981, robe: 0x064e3b, pos: [-3.5, 0, 3.85], rotY: 2.75 },
       { id: 'hanafi', name: 'Mazhab Hanafi', role: '5 Kitab Mu\'tamad', color: 0x059669, robe: 0x065f46, pos: [-1.2, 0, 4.65], rotY: 3.0 },
