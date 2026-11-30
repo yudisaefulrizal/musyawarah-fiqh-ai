@@ -397,6 +397,7 @@ AGENT_SKILL_MAP = {
     "metodologi_mui": ("agent-metodologi-mui", None),
     "pimpinan_metodologi": ("agent-pimpinan-metodologi", None),
     "notulis": ("agent-notulis", None),
+    "asisten_peninjau": ("agent-asisten-peninjau", None),
 }
 for _code, (_label, _slug, _jdom, _jkw) in EXPERT_DOMAINS.items():
     for _role in ("pro", "kontra", "pimpinan"):
@@ -800,7 +801,7 @@ def search_category_db(category: str, ar_query: str, limit: int = 4):
         return []
 
 
-def run_agy_agent(agent_id: str, stage: str, prompt_body: str, extra_format: str = "", allow_write: bool = False) -> dict:
+def run_agy_agent(agent_id: str, stage: str, prompt_body: str, extra_format: str = "", allow_write: bool = False, effort: str = "low") -> dict:
     skill_text = read_skill(agent_id)
     full_prompt = (
         f"Berikut adalah SKILL.md dan peran wajib Anda:\n"
@@ -819,7 +820,7 @@ def run_agy_agent(agent_id: str, stage: str, prompt_body: str, extra_format: str
         "--output-format",
         "text",
         "--effort",
-        "low",
+        effort,
         "--print-timeout",
         "900s",
         "--add-dir",
@@ -848,7 +849,7 @@ def run_agy_agent(agent_id: str, stage: str, prompt_body: str, extra_format: str
         logger.exception("Gagal menjalankan agent=%s: %s", agent_id, exc)
         out = f"BUBBLE: Gagal menjalankan agy ({exc})\nDETAIL: {exc}\nCITATION: Error"
 
-    parsed = {"BUBBLE": "", "DETAIL": "", "CITATION": "", "AHLI": "", "QUERY_EN": "", "QUERY_AR": "", "FOLLOWUP_AHLI": "", "FOLLOWUP_Q": ""}
+    parsed = {"BUBBLE": "", "DETAIL": "", "CITATION": "", "AHLI": "", "QUERY_EN": "", "QUERY_AR": "", "FOLLOWUP_AHLI": "", "FOLLOWUP_Q": "", "STATUS": ""}
     for line in out.splitlines():
         s = line.strip()
         for key in parsed:
@@ -871,6 +872,7 @@ def run_agy_agent(agent_id: str, stage: str, prompt_body: str, extra_format: str
         "query_ar": parsed["QUERY_AR"],
         "followup_ahli": parsed["FOLLOWUP_AHLI"],
         "followup_q": parsed["FOLLOWUP_Q"],
+        "status": parsed["STATUS"],
     }
 
 
@@ -883,6 +885,69 @@ def parse_appointed_experts(ahli_raw: str):
         if code in low or code.replace("_", " ") in low or code.replace("_", "-") in low:
             found.append(code)
     return found
+
+
+def _extract_pdf_text(pdf_path: str, max_chars: int = 24000) -> str:
+    """Ekstrak teks dari PDF final menggunakan pdftotext jika tersedia."""
+    if not os.path.exists(pdf_path):
+        return ""
+    pdftotext_bin = shutil.which("pdftotext")
+    if not pdftotext_bin:
+        return ""
+    try:
+        proc = subprocess.run([pdftotext_bin, pdf_path, "-"], capture_output=True, text=True, timeout=60)
+        return (proc.stdout or "").strip()[:max_chars]
+    except Exception as exc:
+        logger.warning("Gagal mengekstrak teks PDF %s: %s", pdf_path, exc)
+        return ""
+
+
+def _resolve_followup_agents(raw_str: str) -> list:
+    """Petakan kode ahli/mazhab/dalil dari FOLLOWUP_AHLI ke agent_id di AGENT_SKILL_MAP."""
+    if not raw_str or "none" in raw_str.lower():
+        return []
+    low = raw_str.lower()
+    direct_keys = ("tafsir", "hadits", "fatwa_kontemporer", "pengukuran", "syafii", "hanafi", "maliki", "hanbali")
+    found = []
+    for k in direct_keys:
+        if k in low or k.replace("_", " ") in low or k.replace("_", "-") in low:
+            found.append(k)
+    for code in EXPERT_DOMAINS:
+        if code in low or code.replace("_", " ") in low or code.replace("_", "-") in low:
+            lead_id = f"ahli_{code}_pimpinan"
+            if lead_id not in found:
+                found.append(lead_id)
+    return found[:3]
+
+
+def _run_pimpinan_specialist_followup(topic: str, ar_query: str, folder_name: str, agent_ids: list, question: str, emit) -> str:
+    """Panggil 1x agent spesialis terkait untuk melengkapi data/rujukan atas arahan Pimpinan Metodologi."""
+    results = []
+
+    def _call_one(aid: str):
+        stage_lbl = f"Tindak Lanjut Ahli — {aid}"
+        emit({"type": "thinking", "agentId": aid, "stage": stage_lbl, "bubble": f"Menjawab klarifikasi Pimpinan Metodologi: {question[:70]}..."})
+        kitab_cat = AGENT_SKILL_MAP[aid][1]
+        kitab_ctx = ""
+        if kitab_cat and kitab_cat.startswith("kitab-"):
+            kitab_ctx = f"\n\nHasil pencarian kitab terkait (`{kitab_cat}`):\n{run_kitab_search(kitab_cat, ar_query or topic)}"
+        res = run_agy_agent(
+            aid,
+            stage_lbl,
+            (
+                f"Topik: \"{topic}\" ({ar_query}).\n"
+                f"Anda dipanggil oleh Pimpinan Ahli Metodologi untuk melengkapi data/rujukan yang masih kurang pada artikel final di `hasil/{folder_name}/`.\n"
+                f"Permintaan spesifik:\n{question}{kitab_ctx}\n\n"
+                f"Jawab hanya berdasarkan kitab rujukan, jurnal di `hasil/{folder_name}/referensi-jurnal/`, atau fatwa di `hasil/{folder_name}/referensi-fatwa/` secara jujur dan presisi."
+            ),
+        )
+        emit({"type": "result", "step": res})
+        return f"- {aid}: {res['detail']} ({res['citation']})"
+
+    with ThreadPoolExecutor(max_workers=max(1, len(agent_ids))) as ex:
+        for txt in ex.map(_call_one, agent_ids):
+            results.append(txt)
+    return "\n".join(results)
 
 
 def next_hasil_folder(topic: str):
@@ -1260,11 +1325,115 @@ def stream_agy_musyawarah(topic: str, explicit_ar: str, emit):
     )
     emit({"type": "result", "step": notulis_res})
     md_target = os.path.join(folder_path, f"{slug}.md")
+    pdf_target = os.path.join(folder_path, f"{slug}.pdf")
     if os.path.exists(md_target):
         try:
-            pdf_journal.markdown_to_journal_pdf(md_target, os.path.join(folder_path, f"{slug}.pdf"))
+            pdf_journal.markdown_to_journal_pdf(md_target, pdf_target)
         except Exception as exc:
             logger.exception("Gagal membuat PDF untuk %s: %s", md_target, exc)
+
+    # Tahap 9: Asisten Peninjau memeriksa fundamental pembahasan pada PDF final -> Pimpinan Metodologi (berbasis Ahli)
+    if os.path.exists(pdf_target) or os.path.exists(md_target):
+        pdf_text = _extract_pdf_text(pdf_target)
+        if not pdf_text and os.path.exists(md_target):
+            with open(md_target, "r", encoding="utf-8", errors="ignore") as mf:
+                pdf_text = mf.read()[:24000]
+
+        emit({
+            "type": "thinking",
+            "agentId": "asisten_peninjau",
+            "stage": "9. Peninjauan Fundamental PDF Final",
+            "bubble": f"Memeriksa fundamental pembahasan pada {slug}.pdf terhadap hasil sidang...",
+        })
+        review_res = run_agy_agent(
+            "asisten_peninjau",
+            "9. Peninjauan Fundamental PDF Final",
+            (
+                f"Periksa PDF final di `hasil/{folder_name}/{slug}.pdf` untuk topik \"{topic}\" terhadap ringkasan hasil sidang berikut. "
+                f"Fokus HANYA pada 4 pilar fundamental (akurasi tarjih & dawabit, kejujuran & kelengkapan rujukan, alur istinbath & wajh al-tarjih, ketuntasan masalah).\n\n"
+                f"=== TEKS PDF FINAL ===\n{pdf_text}\n\n"
+                f"=== TARJIH FINAL PIMPINAN METODOLOGI ===\n{pimp_met_res['detail']}\n\n"
+                f"=== RINGKASAN SIDANG TAHAP 1-7 ===\n{summary_ctx[:10000]}"
+            ),
+            extra_format="STATUS: <LOLOS atau PERLU_TINDAK_LANJUT>\n",
+            effort="medium",
+        )
+        emit({"type": "result", "step": review_res})
+
+        needs_followup = "PERLU_TINDAK_LANJUT" in (review_res.get("status") or "").upper() or (
+            "LOLOS" not in (review_res.get("status") or "").upper() and "PERLU_TINDAK_LANJUT" in (review_res.get("detail") or "").upper()
+        )
+        if needs_followup:
+            emit({
+                "type": "thinking",
+                "agentId": "pimpinan_metodologi",
+                "stage": "9B. Tindak Lanjut Pimpinan Metodologi",
+                "bubble": "Menelaah catatan Asisten Peninjau & menentukan rujukan ahli yang diperlukan...",
+            })
+            pm_rev_res = run_agy_agent(
+                "pimpinan_metodologi",
+                "9B. Tindak Lanjut Pimpinan Metodologi",
+                (
+                    f"Sebagai Pimpinan Ahli Metodologi, telaah catatan Asisten Peninjau berikut untuk artikel `{slug}.pdf` (topik \"{topic}\").\n"
+                    f"ATURAN WAJIB: DILARANG mengarang data/dalil/rujukan dari ingatan sendiri. Jika ada temuan `[DATA_AHLI_KURANG]`, wajib sebutkan agent spesialis di FOLLOWUP_AHLI dan pertanyaan konkretnya di FOLLOWUP_Q.\n\n"
+                    f"Catatan Asisten Peninjau:\n{review_res['detail']}\n\n"
+                    f"Ringkasan Sidang:\n{summary_ctx[:8000]}\n\nTarjih Final:\n{pimp_met_res['detail']}"
+                ),
+                extra_format=(
+                    "FOLLOWUP_AHLI: <tafsir/hadits/fatwa_kontemporer/pengukuran/syafii/hanafi/maliki/hanbali/medis/ekonomi/teknologi/sains_falak/sosial_hukum/statistik atau none>\n"
+                    "FOLLOWUP_Q: <pertanyaan konkret untuk spesialis tersebut, atau none>\n"
+                ),
+                effort="medium",
+            )
+            emit({"type": "result", "step": pm_rev_res})
+
+            rev_agents = _resolve_followup_agents(pm_rev_res.get("followup_ahli", ""))
+            rev_q = (pm_rev_res.get("followup_q") or "").strip()
+            specialist_ctx = ""
+            if rev_agents and rev_q and rev_q.lower() != "none":
+                specialist_ctx = _run_pimpinan_specialist_followup(topic, ar_query, folder_name, rev_agents, rev_q, emit)
+                emit({
+                    "type": "thinking",
+                    "agentId": "pimpinan_metodologi",
+                    "stage": "9C. Arahan Final Pimpinan Berbasis Ahli",
+                    "bubble": "Merumuskan perbaikan artikel berdasarkan jawaban spesialis...",
+                })
+                pm_rev_res = run_agy_agent(
+                    "pimpinan_metodologi",
+                    "9C. Arahan Final Pimpinan Berbasis Ahli",
+                    (
+                        f"Berdasarkan jawaban spesialis berikut untuk topik \"{topic}\", rumuskan arahan perbaikan substansi yang tepat untuk `agent-notulis`:\n\n"
+                        f"Catatan Awal Asisten Peninjau:\n{review_res['detail']}\n\n"
+                        f"Jawaban Spesialis:\n{specialist_ctx}"
+                    ),
+                    effort="medium",
+                )
+                emit({"type": "result", "step": pm_rev_res})
+
+            emit({
+                "type": "thinking",
+                "agentId": "notulis",
+                "stage": "9D. Penyempurnaan Artikel Final",
+                "bubble": f"Memperbaiki hasil/{folder_name}/{slug}.md sesuai arahan Pimpinan & merender ulang PDF...",
+            })
+            notulis_rev_res = run_agy_agent(
+                "notulis",
+                "9D. Penyempurnaan Artikel Final",
+                (
+                    f"EDIT LANGSUNG file asli `hasil/{folder_name}/{slug}.md` untuk topik \"{topic}\" berdasarkan arahan Pimpinan Metodologi berikut.\n"
+                    f"Tetap patuhi penuh `metodologi/hasil/format-final.md` (IMRaD, APA 7th, tanpa em-dash, tanpa istilah internal sistem/tinjauan).\n\n"
+                    f"Arahan Perbaikan Pimpinan Metodologi:\n{pm_rev_res['detail']}"
+                    + (f"\n\nData Spesialis Terverifikasi:\n{specialist_ctx}" if specialist_ctx else "")
+                ),
+                allow_write=True,
+            )
+            emit({"type": "result", "step": notulis_rev_res})
+            if os.path.exists(md_target):
+                try:
+                    pdf_journal.markdown_to_journal_pdf(md_target, pdf_target)
+                except Exception as exc:
+                    logger.exception("Gagal merender ulang PDF untuk %s: %s", md_target, exc)
+
     emit({"type": "done", "topic": topic, "ar_query": ar_query, "folder": folder_name})
 
 
@@ -1318,11 +1487,33 @@ def stream_pembina_followup(folder: str, topic: str, instruction: str, emit):
             f"Terdapat masukan/pertanyaan/permintaan tambahan berikut:\n\"{instruction}\"\n\n"
             f"Tugas Anda:\n"
             f"1. Jawab pertanyaan atau jelaskan hal yang kurang jelas secara ilmiah, objektif, dan berdasar dalil/referensi.\n"
-            f"2. Susun arahan materi penyempurnaan yang perlu diintegrasikan ke dalam artikel jurnal (tanpa pernah menyebut kata 'Pembina', 'Masukan', 'revisi', atau proses internal).\n\n"
+            f"2. DILARANG mengarang data/dalil/rujukan baru dari ingatan sendiri. Jika masukan ini membutuhkan rujukan kitab/hadits/tafsir/fakta ahli yang belum ada di artikel, sebutkan agent spesialisnya di FOLLOWUP_AHLI dan pertanyaannya di FOLLOWUP_Q.\n"
+            f"3. Susun arahan materi penyempurnaan yang perlu diintegrasikan ke dalam artikel jurnal (tanpa pernah menyebut kata 'Pembina', 'Masukan', 'revisi', atau proses internal).\n\n"
             f"Cuplikan artikel saat ini:\n{existing_md[:12000]}{fatwa_ref_ctx}"
         ),
+        extra_format=(
+            "FOLLOWUP_AHLI: <tafsir/hadits/fatwa_kontemporer/pengukuran/syafii/hanafi/maliki/hanbali/medis/ekonomi/teknologi/sains_falak/sosial_hukum/statistik atau none>\n"
+            "FOLLOWUP_Q: <pertanyaan konkret untuk spesialis tersebut, atau none>\n"
+        ),
+        effort="medium",
     )
     emit({"type": "result", "step": pm_res})
+
+    followup_agents = _resolve_followup_agents(pm_res.get("followup_ahli", ""))
+    followup_q = (pm_res.get("followup_q") or "").strip()
+    specialist_ctx = ""
+    if followup_agents and followup_q and followup_q.lower() != "none":
+        specialist_ctx = _run_pimpinan_specialist_followup(topic, "", folder, followup_agents, followup_q, emit)
+        pm_res = run_agy_agent(
+            "pimpinan_metodologi",
+            "Tindak Lanjut Dewan Metodologi (Berbasis Ahli)",
+            (
+                f"Berdasarkan jawaban spesialis berikut untuk masukan \"{instruction}\" pada topik \"{topic}\", rumuskan arahan penyempurnaan final untuk `agent-notulis`:\n\n"
+                f"Jawaban Spesialis:\n{specialist_ctx}"
+            ),
+            effort="medium",
+        )
+        emit({"type": "result", "step": pm_res})
 
     emit({
         "type": "thinking",

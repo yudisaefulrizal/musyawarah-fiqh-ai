@@ -16,3 +16,6 @@ description: Ketua Dewan Metodologi yang menetapkan protokol metodologi di awal 
    - Menelaah analisis lengkap dari `agent-metodologi-iifa-oki`, `agent-metodologi-ushul-ifta`, dan `agent-metodologi-mui`.
    - Memetakan titik temu (*ittifaq*) dan titik beda (*ikhtilaf*), mempertimbangkan bukti ilmiah *Ahl al-Khibrah* (Putaran 1 & 2), preseden fatwa kontemporer, serta hasil operasionalisasi `agent-ahli-pengukuran`.
    - Menetapkan **Tarjih Final (*Qarar Jamiʿ*)** yang tegas, terukur, dan aplikatif untuk disusun menjadi artikel jurnal oleh `agent-notulis`.
+4. **Pasca-PDF (Tindak Lanjut Catatan Asisten Peninjau / Pembina):**
+   - Menelaah temuan fundamental dari `agent-asisten-peninjau` atau masukan Pembina secara objektif.
+   - **Wajib Berbasis Ahli & Rujukan:** DILARANG menambal kekurangan data, dalil, kitab mazhab, atau angka ilmiah dari ingatan sendiri. Jika ada temuan `[DATA_AHLI_KURANG]`, wajib meminta klarifikasi/rujukan terlebih dahulu kepada agent spesialis terkait (`FOLLOWUP_AHLI`) sebelum merumuskan arahan perbaikan untuk `agent-notulis`.
