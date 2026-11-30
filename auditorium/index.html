@@ -12,9 +12,10 @@
       color: #f5efe6;
       overflow: hidden;
       height: 100vh;
+      height: 100dvh;
       width: 100vw;
     }
-    #canvas-container { position: fixed; inset: 0; }
+    #canvas-container { position: fixed; inset: 0; touch-action: none; }
 
     /* Top Bar */
     .top-bar {
@@ -215,6 +216,65 @@
       border-width: 8px 7px 0 7px; border-style: solid;
       border-color: #d4af37 transparent transparent transparent;
     }
+
+    /* Mobile Tab Switcher (hidden on desktop) */
+    .mobile-tabs {
+      display: none;
+      position: fixed; top: 68px; left: 10px; right: 10px;
+      gap: 6px; z-index: 24;
+    }
+    .mobile-tab-btn {
+      flex: 1; padding: 7px 6px; font-size: 11px; font-weight: 700;
+      border-radius: 9px; background: rgba(24, 18, 13, 0.9);
+      color: #e7decb; border: 1px solid rgba(212, 175, 55, 0.35);
+      backdrop-filter: blur(8px); text-align: center;
+      white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+    }
+    .mobile-tab-btn.active {
+      background: #d4af37; color: #1c140d; border-color: #fef3c7;
+    }
+
+    @media (max-width: 900px) {
+      .top-bar { top: 8px; left: 10px; right: 10px; }
+      .brand { width: 100%; padding: 8px 12px; border-radius: 10px; }
+      .brand h1 { font-size: 13.5px; }
+      .brand p { font-size: 10px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+      .legend { display: none; }
+
+      .mobile-tabs { display: flex; }
+
+      .queue-panel, .side-panel {
+        top: 108px; left: 10px; right: 10px; width: auto;
+        max-height: calc(100dvh - 265px);
+        padding: 11px 12px; border-radius: 12px;
+        display: none;
+      }
+      .queue-panel.mobile-open, .side-panel.mobile-open {
+        display: flex;
+      }
+      .side-panel.mobile-open {
+        display: block;
+      }
+      .queue-panel.collapsed { max-height: calc(100dvh - 265px); }
+      #btn-toggle-queue { display: none; }
+
+      .arabic-box { font-size: 14.5px; max-height: 150px; }
+
+      .bottom-dock { bottom: 8px; left: 8px; right: 8px; }
+      .dock-card {
+        padding: 8px 10px; gap: 6px; border-radius: 12px;
+      }
+      .dock-card input {
+        padding: 8px 10px; font-size: 14px;
+      }
+      #topic-input { flex: 1 1 100%; min-width: 0; }
+      #ar-input { flex: 1 1 42%; min-width: 0; }
+      #btn-start { flex: 1 1 45%; padding: 8px 10px; font-size: 12px; }
+      #btn-prev, #btn-play, #btn-next, #btn-reset, #btn-pdf {
+        flex: 1 1 auto; padding: 7px 8px; font-size: 11px;
+      }
+      .speech-bubble { max-width: 190px; font-size: 10.5px; padding: 7px 9px; }
+    }
   </style>
   <script type="importmap">
     {
@@ -240,6 +300,12 @@
       <span><i class="dot" style="background:#10b981"></i>4 Mazhab</span>
       <span><i class="dot" style="background:#c084fc"></i>Dewan Metodologi (4)</span>
     </div>
+  </div>
+
+  <div class="mobile-tabs" id="mobile-tabs">
+    <button class="mobile-tab-btn active" data-mtab="3d">🏛️ 3D</button>
+    <button class="mobile-tab-btn" data-mtab="queue">📋 Antrian (<span id="mtab-q-count">0</span>)</button>
+    <button class="mobile-tab-btn" data-mtab="detail">📜 Detail</button>
   </div>
 
   <div class="queue-panel" id="queue-panel">
@@ -945,6 +1011,8 @@
       countActive.textContent = active ? '1' : '0';
       countQueued.textContent = String(queued.length);
       countCompleted.textContent = String(completed.length);
+      const mtabCount = document.getElementById('mtab-q-count');
+      if (mtabCount) mtabCount.textContent = String((active ? 1 : 0) + queued.length + completed.length);
 
       if (active) {
         const isWatching = watchedJobId === active.id;
@@ -1029,6 +1097,17 @@
       const btn = document.getElementById('btn-toggle-queue');
       panel.classList.toggle('collapsed');
       btn.textContent = panel.classList.contains('collapsed') ? 'Expand' : 'Minimize';
+    });
+
+    document.getElementById('mobile-tabs').addEventListener('click', (e) => {
+      const btn = e.target.closest('.mobile-tab-btn');
+      if (!btn) return;
+      const tab = btn.getAttribute('data-mtab');
+      document.querySelectorAll('.mobile-tab-btn').forEach((b) => b.classList.toggle('active', b === btn));
+      const qPanel = document.getElementById('queue-panel');
+      const sPanel = document.getElementById('side-panel');
+      qPanel.classList.toggle('mobile-open', tab === 'queue');
+      sPanel.classList.toggle('mobile-open', tab === 'detail');
     });
 
     document.getElementById('queue-panel').addEventListener('click', async (e) => {
