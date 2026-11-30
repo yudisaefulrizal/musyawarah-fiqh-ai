@@ -6,6 +6,7 @@
 - 1 Ahli Fatwa Kontemporer (arsip PDF + referensi-link-fatwa.md) + 1 Ahli Pengukuran (Logika Ukur)
 - 4 Dewan Metodologi (Pimpinan Metodologi hulu-hilir + 3 Ahli Metodologi: IIFA-OKI, Ushul al-Ifta', MUI)
 """
+import base64
 import json
 import logging
 from logging.handlers import RotatingFileHandler
@@ -466,6 +467,284 @@ def read_skill(agent_id: str) -> str:
         with open(path, "r", encoding="utf-8") as f:
             return f.read()
     return f"Anda adalah {folder}."
+
+
+def _read_json_file(path, default):
+    try:
+        with open(path, "r", encoding="utf-8") as f:
+            return json.load(f)
+    except Exception:
+        return default
+
+
+KITAB_CATEGORIES = [
+    ("kitab-tafsir", "Kitab Tafsir"),
+    ("kitab-hadits-utama", "Kitab Hadits Utama"),
+    ("kitab-mazhab-syafii", "Mazhab Syafi'i"),
+    ("kitab-mazhab-hanafi", "Mazhab Hanafi"),
+    ("kitab-mazhab-maliki", "Mazhab Maliki"),
+    ("kitab-mazhab-hanbali", "Mazhab Hanbali"),
+]
+KITAB_CAT_MAP = dict(KITAB_CATEGORIES)
+KITAB_REQUESTS_FILE = os.path.join(KITAB_ROOT, "daftar-permintaan-kitab.json")
+
+
+def _parse_info_kitab(info_path: str, fallback_folder: str):
+    title = ""
+    author = ""
+    meta_lines = []
+    if os.path.exists(info_path):
+        try:
+            with open(info_path, "r", encoding="utf-8", errors="ignore") as f:
+                lines = [ln.strip() for ln in f.read().splitlines()]
+            for ln in lines:
+                if not ln or ln.startswith("#"):
+                    continue
+                if ln.startswith("- **"):
+                    meta_lines.append(ln.lstrip("- ").replace("**", ""))
+                    if "الكتاب" in ln or "Judul" in ln:
+                        title = ln.split(":", 1)[-1].replace("**", "").strip()
+                    elif "المؤلف" in ln or "Penulis" in ln:
+                        author = ln.split(":", 1)[-1].replace("**", "").strip()
+                elif not title:
+                    title = ln
+                elif not author:
+                    author = ln
+        except Exception:
+            pass
+    if not title:
+        cleaned = re.sub(r"^\d+_", "", fallback_folder)
+        cleaned = re.sub(r"_md$", "", cleaned).replace("_", " — ").replace("-", " ")
+        title = cleaned.strip()
+    return title, author, meta_lines[:5]
+
+
+def list_all_kitabs():
+    categories = []
+    total_kitab = 0
+    total_indexed = 0
+    for cat_slug, cat_label in KITAB_CATEGORIES:
+        cat_dir = os.path.join(KITAB_ROOT, cat_slug)
+        db_path = os.path.join(cat_dir, "_indeks", "kitab.db")
+        tsv_path = os.path.join(cat_dir, "_indeks", "indeks-bab.tsv")
+        counts_map = {}
+        if os.path.exists(tsv_path):
+            try:
+                with open(tsv_path, "r", encoding="utf-8", errors="ignore") as tf:
+                    next(tf, None)
+                    for ln in tf:
+                        k_name = ln.split("\t", 1)[0].strip()
+                        if k_name:
+                            counts_map[k_name] = counts_map.get(k_name, 0) + 1
+            except Exception as exc:
+                logger.warning("Gagal membaca indeks bab %s: %s", tsv_path, exc)
+        db_exists = os.path.exists(db_path)
+
+        items = []
+        if os.path.isdir(cat_dir):
+            for entry in sorted(os.listdir(cat_dir)):
+                full = os.path.join(cat_dir, entry)
+                if not os.path.isdir(full) or entry.startswith("_") or not entry.endswith("_md"):
+                    continue
+                info_path = os.path.join(full, "info-kitab.md")
+                title, author, meta = _parse_info_kitab(info_path, entry)
+                md_files = [f for f in os.listdir(full) if f.endswith(".md") and f != "info-kitab.md"]
+                idx_count = counts_map.get(entry, 0)
+                if idx_count == 0 and db_exists and len(md_files) > 0:
+                    idx_count = len(md_files)
+                if idx_count > 0:
+                    total_indexed += 1
+                total_kitab += 1
+                items.append({
+                    "folder": entry,
+                    "title": title,
+                    "author": author,
+                    "meta": meta,
+                    "md_files": len(md_files),
+                    "indexed_pages": idx_count,
+                })
+        categories.append({
+            "slug": cat_slug,
+            "label": cat_label,
+            "kitabs": items,
+        })
+
+    requests = _read_json_file(KITAB_REQUESTS_FILE, [])
+    return {
+        "categories": categories,
+        "total_kitab": total_kitab,
+        "total_indexed": total_indexed,
+        "requests": requests,
+    }
+
+
+def _extract_text_from_upload(filename: str, raw_bytes: bytes) -> str:
+    ext = os.path.splitext(filename or "")[1].lower()
+    if ext == ".pdf":
+        pdftotext_bin = shutil.which("pdftotext")
+        if not pdftotext_bin:
+            raise RuntimeError("Ekstraksi PDF membutuhkan `pdftotext` (poppler-utils) yang belum terpasang. Silakan unggah file `.md` atau `.txt`.")
+        import tempfile
+        with tempfile.NamedTemporaryFile(suffix=".pdf", delete=False) as tf:
+            tf.write(raw_bytes)
+            tmp_pdf = tf.name
+        try:
+            proc = subprocess.run([pdftotext_bin, tmp_pdf, "-"], capture_output=True, text=True, timeout=60)
+            if proc.returncode != 0 or not proc.stdout.strip():
+                raise RuntimeError("Gagal mengekstrak teks dari PDF.")
+            return proc.stdout
+        finally:
+            if os.path.exists(tmp_pdf):
+                os.remove(tmp_pdf)
+
+    text = raw_bytes.decode("utf-8", errors="ignore")
+    if ext in (".html", ".htm"):
+        text = re.sub(r"<(script|style)[^>]*>.*?</\1>", " ", text, flags=re.S | re.I)
+        text = re.sub(r"<br\s*/?>", "\n", text, flags=re.I)
+        text = re.sub(r"</(p|div|h\d|li|tr)>", "\n", text, flags=re.I)
+        text = re.sub(r"<[^>]+>", "", text)
+    return text
+
+
+def format_and_index_kitab(category: str, title: str, author: str, publisher: str, filename: str, raw_bytes: bytes):
+    if category not in KITAB_CAT_MAP:
+        raise ValueError("Kategori kitab tidak valid.")
+    clean_title = (title or "").strip()
+    if not clean_title:
+        raise ValueError("Judul kitab wajib diisi.")
+    clean_author = (author or "").strip() or "-"
+    clean_pub = (publisher or "").strip() or "-"
+
+    raw_text = _extract_text_from_upload(filename, raw_bytes).strip()
+    if not raw_text:
+        raise ValueError("Isi file kitab kosong.")
+
+    cat_dir = os.path.join(KITAB_ROOT, category)
+    os.makedirs(cat_dir, exist_ok=True)
+    max_num = 0
+    for entry in os.listdir(cat_dir):
+        m = re.match(r"^(\d+)_", entry)
+        if m and os.path.isdir(os.path.join(cat_dir, entry)):
+            max_num = max(max_num, int(m.group(1)))
+
+    title_slug = re.sub(r"[^a-zA-Z0-9]+", "-", clean_title).strip("-")[:40] or "Kitab-Baru"
+    author_slug = re.sub(r"[^a-zA-Z0-9]+", "-", clean_author).strip("-")[:25] or "Anonim"
+    prefix = f"{max_num + 1:02d}"
+    folder_name = f"{prefix}_{title_slug}_{author_slug}_md"
+    folder_path = os.path.join(cat_dir, folder_name)
+    os.makedirs(folder_path, exist_ok=True)
+
+    info_md = (
+        f"# Informasi Kitab (Kartu Bibliografi)\n\n"
+        f"{clean_title}\n\n"
+        f"{clean_author}\n\n"
+        f"- **الكتاب / Judul:** {clean_title}\n"
+        f"- **المؤلف / Penulis:** {clean_author}\n"
+        f"- **الناشر / Penerbit:** {clean_pub}\n"
+        f"- **Ditambahkan:** {datetime.now().strftime('%Y-%m-%d %H:%M')}\n"
+    )
+    with open(os.path.join(folder_path, "info-kitab.md"), "w", encoding="utf-8") as f:
+        f.write(info_md)
+
+    # Format into system Markdown with page markers if not already present
+    has_markers = bool(re.search(r">\s*\*الجزء:.*¦\s*الصفحة:", raw_text))
+    lines = [ln.rstrip() for ln in raw_text.splitlines()]
+    if has_markers:
+        formatted_md = raw_text
+    else:
+        chunks = []
+        buf = []
+        page_no = 1
+        for ln in lines:
+            buf.append(ln)
+            if len(buf) >= 35:
+                chunks.append((page_no, "\n".join(buf).strip()))
+                buf = []
+                page_no += 1
+        if buf:
+            chunks.append((page_no, "\n".join(buf).strip()))
+        out_parts = [f"# {clean_title}\n\n{clean_author}\n"]
+        for pno, body in chunks:
+            out_parts.append(f"> *الجزء: 1 ¦ الصفحة: {pno}*\n\n---\n\n{body}\n")
+        formatted_md = "\n".join(out_parts)
+
+    md_filename = f"{prefix}_{title_slug}.md"
+    md_path = os.path.join(folder_path, md_filename)
+    with open(md_path, "w", encoding="utf-8") as f:
+        f.write(formatted_md)
+
+    # Index into _indeks/kitab.db (FTS5) & indeks-bab.tsv
+    idx_dir = os.path.join(cat_dir, "_indeks")
+    os.makedirs(idx_dir, exist_ok=True)
+    db_path = os.path.join(idx_dir, "kitab.db")
+    conn = sqlite3.connect(db_path)
+    cur = conn.cursor()
+    cur.execute(
+        """CREATE VIRTUAL TABLE IF NOT EXISTS pages_fts USING fts5(
+            kitab UNINDEXED,
+            file UNINDEXED,
+            start_line UNINDEXED,
+            page_info UNINDEXED,
+            text_orig UNINDEXED,
+            text_norm
+        )"""
+    )
+
+    page_rows = []
+    bab_rows = []
+    cur_page_info = "1"
+    cur_start_line = 1
+    cur_lines = []
+    rel_file = f"{folder_name}/{md_filename}"
+    marker_re = re.compile(r"^>\s*\*الجزء:\s*(.*?)\s*¦\s*الصفحة:\s*(.*?)\*\s*$")
+
+    for line_no, ln in enumerate(formatted_md.splitlines(), start=1):
+        m = marker_re.match(ln.strip())
+        if m:
+            if cur_lines:
+                txt = "\n".join(cur_lines).strip()
+                if txt:
+                    page_rows.append((folder_name, rel_file, cur_start_line, cur_page_info, txt, normalize_ar(txt)))
+                cur_lines = []
+            cur_page_info = f"Juz {m.group(1)} | Hlm {m.group(2)}"
+            cur_start_line = line_no
+        else:
+            if ln.strip() != "---":
+                cur_lines.append(ln)
+            if ln.startswith("#"):
+                heading = ln.lstrip("#").strip()
+                if heading:
+                    bab_rows.append(f"{folder_name}\t{rel_file}\t{line_no}\t{heading}\t{normalize_ar(heading)}\n")
+
+    if cur_lines:
+        txt = "\n".join(cur_lines).strip()
+        if txt:
+            page_rows.append((folder_name, rel_file, cur_start_line, cur_page_info, txt, normalize_ar(txt)))
+
+    if page_rows:
+        cur.executemany(
+            "INSERT INTO pages_fts (kitab, file, start_line, page_info, text_orig, text_norm) VALUES (?, ?, ?, ?, ?, ?)",
+            page_rows,
+        )
+    conn.commit()
+    conn.close()
+
+    tsv_path = os.path.join(idx_dir, "indeks-bab.tsv")
+    if bab_rows:
+        write_header = not os.path.exists(tsv_path)
+        with open(tsv_path, "a", encoding="utf-8") as tf:
+            if write_header:
+                tf.write("kitab\tfile\tbaris\tjudul_bab\tjudul_norm\n")
+            tf.writelines(bab_rows)
+
+    logger.info("Kitab baru ditambahkan & diindeks: %s/%s (%d halaman)", category, folder_name, len(page_rows))
+    return {
+        "category": category,
+        "folder": folder_name,
+        "md_file": md_filename,
+        "indexed_pages": len(page_rows),
+        "title": clean_title,
+    }
 
 
 def search_category_db(category: str, ar_query: str, limit: int = 4):
@@ -1095,6 +1374,10 @@ class AuditoriumHandler(SimpleHTTPRequestHandler):
             self._send_json(QUEUE_MANAGER.get_snapshot())
             return
 
+        if parsed.path == "/api/kitab-list":
+            self._send_json(list_all_kitabs())
+            return
+
         if parsed.path == "/api/logs":
             qs = urllib.parse.parse_qs(parsed.query)
             try:
@@ -1299,10 +1582,65 @@ class AuditoriumHandler(SimpleHTTPRequestHandler):
             })
             return
 
+        if parsed.path == "/api/kitab-upload":
+            payload = self._read_json_body()
+            category = str(payload.get("category", "")).strip()
+            title = str(payload.get("title", "")).strip()
+            author = str(payload.get("author", "")).strip()
+            publisher = str(payload.get("publisher", "")).strip()
+            filename = str(payload.get("filename", "kitab.md")).strip()
+            b64 = str(payload.get("content_base64", "")).strip()
+            if not b64:
+                self._send_json({"error": "File kitab wajib dipilih."}, status=400)
+                return
+            try:
+                raw_bytes = base64.b64decode(b64)
+                res = format_and_index_kitab(category, title, author, publisher, filename, raw_bytes)
+                self._send_json({"ok": True, "kitab": res, "data": list_all_kitabs()})
+            except Exception as exc:
+                logger.exception("Gagal mengunggah kitab: %s", exc)
+                self._send_json({"error": str(exc)}, status=400)
+            return
+
+        if parsed.path == "/api/kitab-request":
+            payload = self._read_json_body()
+            category = str(payload.get("category", "")).strip()
+            title = str(payload.get("title", "")).strip()
+            author = str(payload.get("author", "")).strip()
+            note = str(payload.get("note", "")).strip()
+            if category not in KITAB_CAT_MAP or not title:
+                self._send_json({"error": "Kategori dan judul kitab wajib diisi."}, status=400)
+                return
+            reqs = _read_json_file(KITAB_REQUESTS_FILE, [])
+            req_item = {
+                "id": f"req-{int(time.time() * 1000)}",
+                "category": category,
+                "category_label": KITAB_CAT_MAP[category],
+                "title": title,
+                "author": author or "-",
+                "note": note,
+                "created_at": datetime.now().strftime("%Y-%m-%d %H:%M"),
+            }
+            reqs.insert(0, req_item)
+            with open(KITAB_REQUESTS_FILE, "w", encoding="utf-8") as f:
+                json.dump(reqs, f, ensure_ascii=False, indent=2)
+            self._send_json({"ok": True, "request": req_item, "data": list_all_kitabs()})
+            return
+
         self.send_error(404, "Not Found")
 
     def do_DELETE(self):
         parsed = urllib.parse.urlparse(self.path)
+        if parsed.path == "/api/kitab-request":
+            qs = urllib.parse.parse_qs(parsed.query)
+            req_id = (qs.get("id", [""])[0] or "").strip()
+            reqs = _read_json_file(KITAB_REQUESTS_FILE, [])
+            new_reqs = [r for r in reqs if r.get("id") != req_id]
+            with open(KITAB_REQUESTS_FILE, "w", encoding="utf-8") as f:
+                json.dump(new_reqs, f, ensure_ascii=False, indent=2)
+            self._send_json({"ok": True, "data": list_all_kitabs()})
+            return
+
         if parsed.path == "/api/queue":
             qs = urllib.parse.parse_qs(parsed.query)
             job_id = (qs.get("id", [""])[0] or "").strip()
@@ -1312,6 +1650,51 @@ class AuditoriumHandler(SimpleHTTPRequestHandler):
                 "queue": QUEUE_MANAGER.get_snapshot(),
             })
             return
+        if parsed.path == "/api/kitab-upload":
+            payload = self._read_json_body()
+            category = str(payload.get("category", "")).strip()
+            title = str(payload.get("title", "")).strip()
+            author = str(payload.get("author", "")).strip()
+            publisher = str(payload.get("publisher", "")).strip()
+            filename = str(payload.get("filename", "kitab.md")).strip()
+            b64 = str(payload.get("content_base64", "")).strip()
+            if not b64:
+                self._send_json({"error": "File kitab wajib dipilih."}, status=400)
+                return
+            try:
+                raw_bytes = base64.b64decode(b64)
+                res = format_and_index_kitab(category, title, author, publisher, filename, raw_bytes)
+                self._send_json({"ok": True, "kitab": res, "data": list_all_kitabs()})
+            except Exception as exc:
+                logger.exception("Gagal mengunggah kitab: %s", exc)
+                self._send_json({"error": str(exc)}, status=400)
+            return
+
+        if parsed.path == "/api/kitab-request":
+            payload = self._read_json_body()
+            category = str(payload.get("category", "")).strip()
+            title = str(payload.get("title", "")).strip()
+            author = str(payload.get("author", "")).strip()
+            note = str(payload.get("note", "")).strip()
+            if category not in KITAB_CAT_MAP or not title:
+                self._send_json({"error": "Kategori dan judul kitab wajib diisi."}, status=400)
+                return
+            reqs = _read_json_file(KITAB_REQUESTS_FILE, [])
+            req_item = {
+                "id": f"req-{int(time.time() * 1000)}",
+                "category": category,
+                "category_label": KITAB_CAT_MAP[category],
+                "title": title,
+                "author": author or "-",
+                "note": note,
+                "created_at": datetime.now().strftime("%Y-%m-%d %H:%M"),
+            }
+            reqs.insert(0, req_item)
+            with open(KITAB_REQUESTS_FILE, "w", encoding="utf-8") as f:
+                json.dump(reqs, f, ensure_ascii=False, indent=2)
+            self._send_json({"ok": True, "request": req_item, "data": list_all_kitabs()})
+            return
+
         self.send_error(404, "Not Found")
 
     def log_message(self, format, *args):
