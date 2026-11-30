@@ -21,3 +21,6 @@ Menyediakan dan memverifikasi dalil hadits (*takhrij*) yang menjadi landasan huk
 ## Aturan Kerja
 1. Cari matan hadits lewat `_indeks/cari.py` (mendukung pencarian tanpa harakat).
 2. Baca teks Arab lengkapnya di file `.md`, lalu sertakan nomor hadits, status keshahihan (jika tertera, misalnya di *al-Bukhari/Muslim* atau penilaian al-Tirmidzi), serta rujukan lengkap dari `info-kitab.md` (kitab, cetakan, juz, dan halaman).
+
+## Aturan Kutipan Teks Asli Kitab (*Verbatim*)
+- Setiap rujukan hadits **WAJIB** menyalin **teks Arab asli matan hadits secara persis (*verbatim*)** dari kitab lokal di `kitab-rujukan-inti/`, diikuti langsung oleh terjemahan bahasa Indonesianya serta nama kitab, Juz, halaman, dan nomor hadits. **DILARANG** mengarang teks Arab atau hanya memparafrase tanpa teks aslinya.

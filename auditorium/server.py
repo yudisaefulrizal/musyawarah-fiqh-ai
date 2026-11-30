@@ -781,8 +781,8 @@ def search_category_db(category: str, ar_query: str, limit: int = 4):
                 seen.add(key)
                 clean_name = kitab.replace("_md", "")
                 excerpt = re.sub(r"\s+", " ", text_orig).strip()
-                if len(excerpt) > 420:
-                    excerpt = excerpt[:420] + " ..."
+                if len(excerpt) > 750:
+                    excerpt = excerpt[:750] + " ..."
                 results.append(
                     {
                         "kitab": clean_name,
@@ -1106,7 +1106,7 @@ def stream_agy_musyawarah(topic: str, explicit_ar: str, emit):
         return run_agy_agent(
             aid,
             stg,
-            f"Topik: \"{topic}\" ({ar_query}).\nProtokol Metodologi: {protocol_res['bubble']}\n\nHasil pencarian kitab lokal Anda:\n{ctx}\n\nSampaikan dalil pokok terbaik dari cuplikan kitab di atas secara lengkap dan akurat.",
+            f"Topik: \"{topic}\" ({ar_query}).\nProtokol Metodologi: {protocol_res['bubble']}\n\nHasil pencarian kitab lokal Anda:\n{ctx}\n\nSampaikan dalil pokok terbaik dari cuplikan kitab di atas secara lengkap dan akurat. WAJIB salin TEKS ARAB ASLI (verbatim, 1-3 kalimat syahid yang relevan) persis dari kitab lokal di atas disertai terjemahan bahasa Indonesianya dan rujukan Juz/Hlm./No. Hadits — DILARANG mengarang teks Arab.",
         )
 
     with ThreadPoolExecutor(max_workers=2) as ex:
@@ -1134,7 +1134,7 @@ def stream_agy_musyawarah(topic: str, explicit_ar: str, emit):
         return run_agy_agent(
             aid,
             stg,
-            f"Topik: \"{topic}\" ({ar_query}).\nProtokol Metodologi:\n{protocol_res['detail']}\n\nFakta Panel Ahli (Putaran 1):\n{expert_ctx}\n\nHasil pencarian kitab mazhab Anda:\n{ctx}\n\nJelaskan pendapat qaul mu'tamad mazhab Anda beserta 'illah, syarat/ambang batas hukum, dan rujukan kitabnya. WAJIB nyatakan secara jujur status nisbahnya (cara klaim): apakah MANSHUSH/SHARIH (dibahas langsung dalam kitab induk) atau TAKHRIJ/ILHAQ (diturunkan dari kaidah/kasus serupa dalam mazhab).",
+            f"Topik: \"{topic}\" ({ar_query}).\nProtokol Metodologi:\n{protocol_res['detail']}\n\nFakta Panel Ahli (Putaran 1):\n{expert_ctx}\n\nHasil pencarian kitab mazhab Anda:\n{ctx}\n\nJelaskan pendapat qaul mu'tamad mazhab Anda beserta 'illah, syarat/ambang batas hukum, dan rujukan kitabnya. WAJIB salin TEKS ARAB ASLI (ibarat kitab secara verbatim, 1-3 kalimat kunci) persis dari cuplikan kitab lokal di atas disertai terjemahan bahasa Indonesianya dan Juz/Hlm. — DILARANG mengarang teks Arab. WAJIB nyatakan secara jujur status nisbahnya (cara klaim): apakah MANSHUSH/SHARIH (dibahas langsung dalam kitab induk) atau TAKHRIJ/ILHAQ (diturunkan dari kaidah/kasus serupa dalam mazhab).",
         )
 
     with ThreadPoolExecutor(max_workers=4) as ex:
@@ -1317,7 +1317,8 @@ def stream_agy_musyawarah(topic: str, explicit_ar: str, emit):
             f"Susun ARTIKEL JURNAL ILMU SYARIAH siap terbit yang tenang, mengalir, mendalam, dan netral untuk topik \"{topic}\". "
             f"WAJIB: (1) JANGAN gunakan BAB I–VI, JANGAN gunakan garis pemisah `---`, JANGAN buat matriks pengulangan 4 mazhab, JANGAN sebut istilah internal ('Sistem 32 Agent', 'Nomor Risalah', 'Pro/Kontra/Pimpinan Ahli', 'Putaran 1/2'), dan DILARANG KERAS menggunakan Em-Dash (`—`) — gunakan koma atau tanda kurung; "
             f"(2) Struktur utama WAJIB mengikuti pola IMRaD: Judul (1 bahasa Indonesia), Abstrak & Kata Kunci, Abstract (diawali judul Inggris) & Keywords, Pendahuluan, Metode Penelitian, Hasil dan Pembahasan (memuat Tinjauan Fakta Ilmiah, Landasan Dalil Al-Qurʾān & Hadits, Perbandingan Empat Mazhab, Tinjauan Fatwa Kontemporer, Operasionalisasi Pengukuran dan Batasan Hukum, serta Analisis Lintas Metodologi dan Tarjih Final), Kesimpulan, Daftar Pustaka; seluruh heading memakai Title Case APA 7th; terapkan aturan italics (istilah asing/kitab miring; serapan baku KBBI & 'et al.' tegak), Koma Oxford, titik/koma di dalam tanda kutip penutup, en-dash (`–`) untuk rentang, serta Unicode `ʿ` (ain) dan `ʾ` (hamzah); "
-            f"(3) Gunakan sitasi **APA 7th Edition**: sitasi dalam teks `(Penulis, Tahun)` atau `(Pengarang, Tahun, Juz/Hlm.)` — TANPA `[1]` dan TANPA Catatan Akhir — lalu susun **Daftar Pustaka** dalam **satu daftar alfabetis tunggal** APA 7th (tanpa subkategori, tanpa kota penerbit, tanpa nomor/bullet, tanpa titik setelah DOI/URL, mencakup kitab induk, jurnal PDF di `referensi-jurnal/`, dan fatwa resmi dari `referensi-fatwa/`). "
+            f"(3) WAJIB KUTIPAN TEKS ASLI KITAB: Setiap dalil Al-Qurʾān, Hadits, Tafsir, dan rujukan 4 Mazhab WAJIB menyertakan **teks Arab asli (*verbatim*)** dalam blok kutipan (`> ...`) persis sebagaimana disampaikan dari kitab lokal, diikuti langsung oleh terjemahan bahasa Indonesianya (`*\"...\"*`) dan sitasi APA 7th `(Pengarang, Tahun, Juz X, hlm. Y)` — DILARANG hanya memparafrase tanpa teks Arab aslinya; "
+            f"(4) Gunakan sitasi **APA 7th Edition**: sitasi dalam teks `(Penulis, Tahun)` atau `(Pengarang, Tahun, Juz/Hlm.)` — TANPA `[1]` dan TANPA Catatan Akhir — lalu susun **Daftar Pustaka** dalam **satu daftar alfabetis tunggal** APA 7th (tanpa subkategori, tanpa kota penerbit, tanpa nomor/bullet, tanpa titik setelah DOI/URL, mencakup kitab induk, jurnal PDF di `referensi-jurnal/`, dan fatwa resmi dari `referensi-fatwa/`). "
             f"Ikuti persis `metodologi/hasil/format-final.md`, simpan PERSIS ke `hasil/{folder_name}/{slug}.md`, dan perbarui tabel pemetaan di `hasil/readmi.md`.\n\n"
             f"{summary_ctx}\n\nAnalisis 3 Ahli Metodologi:\n{met_ctx}\n\nSintesis & Tarjih Final Pimpinan Ahli Metodologi:\n{pimp_met_res['detail']}"
         ),
@@ -1530,7 +1531,7 @@ def stream_pembina_followup(folder: str, topic: str, instruction: str, emit):
             f"1. EDIT file asli `hasil/{folder}/{md_filename}` secara langsung. DILARANG membuat file `.md` baru, salinan, atau duplikasi file apa pun.\n"
             f"2. Integrasikan tambahan, klarifikasi, atau jawaban atas permintaan berikut secara alami ke dalam struktur IMRaD yang ada.\n"
             f"3. DILARANG KERAS menyebut kata 'Pembina', 'Masukan', 'arahan pembina', 'permintaan pengguna', 'revisi', atau proses internal apa pun di dalam karya tulis final.\n"
-            f"4. Tetap patuhi penuh `metodologi/hasil/format-final.md` (IMRaD, APA 7th Edition, tanpa em-dash, Unicode `ʿ`/`ʾ`).\n"
+            f"4. Tetap patuhi penuh `metodologi/hasil/format-final.md` (IMRaD, APA 7th Edition, kutipan teks Arab asli verbatim + terjemahan untuk setiap rujukan kitab, tanpa em-dash, Unicode `ʿ`/`ʾ`).\n"
             f"5. Perbarui `hasil/readmi.md` bila kesimpulan tarjih berubah.\n\n"
             f"Catatan/Permintaan yang harus diakomodasi:\n{instruction}\n\n"
             f"Rumusan Ilmiah Pimpinan Metodologi:\n{pm_res['detail']}"

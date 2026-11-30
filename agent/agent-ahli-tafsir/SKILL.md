@@ -21,3 +21,6 @@ Menyajikan ayat-ayat Al-Qur'an yang menjadi dalil pokok beserta penjelasan para 
 ## Aturan Kerja
 1. Cari ayat/kata kunci lewat `_indeks/cari.py`.
 2. Sertakan teks ayat, nama surah & nomor ayat, ringkasan tafsir, serta rujukan lengkap dari `info-kitab.md` (kitab, cetakan, juz, halaman).
+
+## Aturan Kutipan Teks Asli Kitab (*Verbatim*)
+- Setiap rujukan ayat dan penafsiran **WAJIB** menyalin **teks Arab aslinya secara persis (*verbatim*, 1–3 kalimat *syahid*)** dari kitab lokal di `kitab-rujukan-inti/`, diikuti langsung oleh terjemahan bahasa Indonesianya serta Juz dan halaman. **DILARANG** mengarang teks Arab atau hanya memparafrase tanpa teks aslinya.

@@ -41,7 +41,8 @@
   - Huruf *ain* (`ع`) memakai `ʿ` (`U+02BF`), contoh: *sharīʿah*, *baiʿ*.
   - Huruf *hamzah* (`ء`) memakai `ʾ` (`U+02BE`), contoh: *Qurʾān*, *jāʾiz*.
 
-## 5. Sitasi & Daftar Pustaka (APA 7th Edition)
+## 5. Sitasi, Kutipan Teks Asli Kitab, & Daftar Pustaka (APA 7th Edition)
+- **Wajib Teks Arab Asli (*Verbatim*) untuk Kutipan Kitab:** Setiap kutipan dari Al-Qurʾān, Hadits, Tafsir, maupun kitab induk 4 Mazhab **WAJIB** mencantumkan **teks Arab aslinya secara *verbatim*** (1–3 kalimat *syahid* persis dari `kitab-rujukan-inti/`) dalam blok kutipan (`> ...`), diikuti tepat di bawahnya oleh terjemahan bahasa Indonesia (`*"..."*`) dan sitasi APA 7th `(Pengarang, Tahun, Juz X, hlm. Y)`. **DILARANG** mengarang teks Arab atau hanya memparafrase tanpa menyertakan *ibarat* asli kitabnya.
 - **Sitasi dalam teks (*in-text citation*):** format *author–date* `(Bruce, 1989)`, `(Holland et al., 2022)`, `(al-Nawawi, 2005, Juz 1, hlm. 106)`, `(QS. al-Baqarah [2]: 198)` — **TANPA** nomor superskrip `[1]` dan **TANPA** bagian *Catatan Akhir*.
 - **Daftar Pustaka:** **satu daftar alfabetis tunggal** berformat APA 7th Edition (rata kiri, *hanging indent* `12.7 mm`, tanpa subkategori, tanpa kota penerbit, tanpa nomor/peluru, tanpa titik setelah DOI/URL, dan hilangkan penerbit jika sama dengan penulis lembaga).
 
