@@ -1,0 +1,14 @@
+# Python cache & temporary files
+__pycache__/
+*.py[cod]
+*.part
+.DS_Store
+
+# Arsip EPUB lokal (313 MB — tidak diunggah ke GitHub)
+file pub/
+
+# Database SQLite FTS5 & halaman mentah 35 kitab (>100 MB per file / ~2 GB total)
+# Tetap menyimpan kartu bibliografi (info-kitab.md), panduan (readmi-*.md), dan skrip cari.py
+kitab-rujukan-inti/**/_indeks/kitab.db
+kitab-rujukan-inti/**/*_md/*.md
+!kitab-rujukan-inti/**/*_md/info-kitab.md

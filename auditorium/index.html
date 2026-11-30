@@ -1,0 +1,906 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Majlis al-Fiqh — Auditorium Musyawarah 3D</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: 'Segoe UI', system-ui, -apple-system, sans-serif;
+      background: #14100c;
+      color: #f5efe6;
+      overflow: hidden;
+      height: 100vh;
+      width: 100vw;
+    }
+    #canvas-container { position: fixed; inset: 0; }
+
+    /* Top Bar */
+    .top-bar {
+      position: fixed; top: 14px; left: 16px; right: 16px;
+      display: flex; justify-content: space-between; align-items: center;
+      pointer-events: none; z-index: 20;
+    }
+    .brand {
+      pointer-events: auto;
+      background: rgba(24, 18, 13, 0.88);
+      border: 1px solid rgba(212, 175, 55, 0.45);
+      backdrop-filter: blur(10px);
+      padding: 10px 16px; border-radius: 12px;
+      box-shadow: 0 8px 24px rgba(0,0,0,0.5);
+    }
+    .brand h1 { font-size: 15px; font-weight: 700; color: #fef3c7; letter-spacing: 0.4px; }
+    .brand p { font-size: 11px; color: #d6c7b2; margin-top: 2px; }
+
+    .legend {
+      pointer-events: auto;
+      display: flex; gap: 12px; align-items: center;
+      background: rgba(24, 18, 13, 0.88);
+      border: 1px solid rgba(212, 175, 55, 0.35);
+      backdrop-filter: blur(10px);
+      padding: 8px 14px; border-radius: 12px; font-size: 11px; color: #f5efe6;
+    }
+    .dot { width: 9px; height: 9px; border-radius: 50%; display: inline-block; margin-right: 4px; }
+
+    /* Detail Side Panel */
+    .side-panel {
+      position: fixed; top: 76px; right: 16px; width: 345px; max-height: calc(100vh - 180px);
+      background: rgba(24, 18, 13, 0.9);
+      border: 1px solid rgba(212, 175, 55, 0.4);
+      backdrop-filter: blur(12px);
+      border-radius: 14px; padding: 14px;
+      z-index: 20; overflow-y: auto;
+      box-shadow: 0 12px 32px rgba(0,0,0,0.55);
+    }
+    .stage-badge {
+      display: inline-block; font-size: 11px; font-weight: 600;
+      padding: 3px 10px; border-radius: 999px;
+      background: rgba(6, 95, 70, 0.45); color: #6ee7b7;
+      border: 1px solid rgba(16, 185, 129, 0.5);
+      margin-bottom: 8px;
+    }
+    .side-panel h2 { font-size: 15px; color: #fef3c7; margin-bottom: 6px; }
+    .arabic-box {
+      direction: rtl; text-align: right;
+      font-family: 'Amiri', 'Traditional Arabic', 'Noto Naskh Arabic', serif;
+      font-size: 15.5px; line-height: 1.8;
+      background: rgba(41, 30, 22, 0.9);
+      border-right: 3px solid #d4af37;
+      padding: 10px 12px; border-radius: 8px;
+      color: #fdf8f0; margin: 10px 0;
+      max-height: 220px; overflow-y: auto;
+    }
+    .citation {
+      font-size: 11px; color: #d6c7b2;
+      background: rgba(15, 11, 8, 0.65);
+      border: 1px solid rgba(212, 175, 55, 0.2);
+      padding: 6px 8px; border-radius: 6px; word-break: break-word;
+    }
+    .stepper { display: flex; gap: 4px; margin-top: 10px; }
+    .step-pip { flex: 1; height: 4px; border-radius: 2px; background: #3f3126; transition: background 0.3s; }
+    .step-pip.done { background: #10b981; }
+    .step-pip.active { background: #f59e0b; }
+
+    /* Bottom Input & Controls */
+    .bottom-dock {
+      position: fixed; bottom: 14px; left: 16px; right: 16px;
+      display: flex; gap: 10px; align-items: center; justify-content: center;
+      z-index: 25; pointer-events: none;
+    }
+    .dock-card {
+      pointer-events: auto;
+      display: flex; flex-wrap: wrap; gap: 8px; align-items: center;
+      background: rgba(24, 18, 13, 0.94);
+      border: 1px solid rgba(212, 175, 55, 0.45);
+      backdrop-filter: blur(12px);
+      padding: 10px 14px; border-radius: 14px;
+      box-shadow: 0 12px 32px rgba(0,0,0,0.6);
+      max-width: 980px; width: 100%;
+    }
+    .dock-card input, .dock-card select {
+      background: #271d15; border: 1px solid #574230; color: #fef3c7;
+      padding: 9px 12px; border-radius: 8px; font-size: 13px; outline: none;
+    }
+    .dock-card input:focus, .dock-card select:focus { border-color: #d4af37; }
+    #topic-input { flex: 2; min-width: 210px; }
+    #ar-input { flex: 1; min-width: 150px; direction: rtl; }
+    button {
+      background: #d4af37; color: #1c140d; font-weight: 700;
+      border: none; padding: 9px 14px; border-radius: 8px;
+      cursor: pointer; font-size: 12px; transition: transform 0.1s, opacity 0.2s;
+    }
+    button:hover { opacity: 0.92; }
+    button:active { transform: scale(0.97); }
+    button.secondary { background: #3b2c20; color: #f5efe6; font-weight: 600; border: 1px solid #574230; }
+    button.emerald { background: #059669; color: #ecfdf5; }
+
+    /* Floating 3D Nameplates & Speech Bubbles */
+    .agent-label {
+      font-size: 10.5px; font-weight: 700; color: #fef3c7;
+      background: rgba(24, 18, 13, 0.88);
+      border: 1px solid rgba(212, 175, 55, 0.55);
+      padding: 2px 8px; border-radius: 6px;
+      white-space: nowrap; pointer-events: none;
+      text-shadow: 0 1px 2px rgba(0,0,0,0.9);
+    }
+    .speech-bubble {
+      max-width: 250px;
+      background: rgba(255, 251, 240, 0.97);
+      color: #1c140d;
+      padding: 9px 12px;
+      border-radius: 12px;
+      font-size: 11.5px;
+      line-height: 1.45;
+      font-weight: 600;
+      box-shadow: 0 10px 28px rgba(0,0,0,0.55), 0 0 18px rgba(212, 175, 55, 0.45);
+      border: 2px solid #d4af37;
+      position: relative;
+      pointer-events: none;
+      transition: opacity 0.25s, transform 0.25s;
+      opacity: 0;
+      transform: translateY(8px) scale(0.94);
+    }
+    .speech-bubble.visible { opacity: 1; transform: translateY(0) scale(1); }
+    .speech-bubble::after {
+      content: "";
+      position: absolute; bottom: -8px; left: 50%; transform: translateX(-50%);
+      border-width: 8px 7px 0 7px; border-style: solid;
+      border-color: #d4af37 transparent transparent transparent;
+    }
+  </style>
+  <script type="importmap">
+    {
+      "imports": {
+        "three": "https://unpkg.com/three@0.160.0/build/three.module.js",
+        "three/addons/": "https://unpkg.com/three@0.160.0/examples/jsm/"
+      }
+    }
+  </script>
+</head>
+<body>
+  <div id="canvas-container"></div>
+
+  <div class="top-bar">
+    <div class="brand">
+      <h1>مجلس الفقه — Auditorium Musyawarah 3D</h1>
+      <p>Gaya Majlis Syura / OKI • 32 Agent • 8 Tahap (18 Ahl al-Khibrah + Fatwa Kontemporer + Pengukuran + 35 Kitab + Dewan Metodologi)</p>
+    </div>
+    <div class="legend">
+      <span><i class="dot" style="background:#d4af37"></i>Podium (2)</span>
+      <span><i class="dot" style="background:#f97316"></i>5 Panel Ahli ×3 (15)</span>
+      <span><i class="dot" style="background:#38bdf8"></i>Dalil (2)</span>
+      <span><i class="dot" style="background:#10b981"></i>4 Mazhab</span>
+      <span><i class="dot" style="background:#c084fc"></i>Dewan Metodologi (4)</span>
+    </div>
+  </div>
+
+  <div class="side-panel" id="side-panel">
+    <div class="stage-badge" id="panel-stage">Siap Musyawarah</div>
+    <h2 id="panel-speaker">Majlis al-Fiqh Siap Dimulai</h2>
+    <p id="panel-bubble" style="font-size:12.5px; color:#e7decb; line-height:1.5;">
+      Ketik topik fiqh di kolom bawah (misalnya: <b>Zakat Fitrah</b>, <b>Shalat Jamak</b>, <b>Jual Beli Online / Dropship</b>, atau <b>Riba</b>), lalu klik <b>Mulai Musyawarah</b>.
+    </p>
+    <div class="arabic-box" id="panel-detail">
+      بِسْمِ اللَّهِ الرَّحْمَٰنِ الرَّحِيمِ — جميع الكتب الـ 35 جاهزة للبحث والمناقشة.
+    </div>
+    <div class="citation" id="panel-citation">Rujukan kitab beserta juz dan halaman akan tampil di sini.</div>
+    <div class="stepper" id="stepper"></div>
+  </div>
+
+  <div class="bottom-dock">
+    <div class="dock-card">
+      <input id="topic-input" type="text" placeholder="Ketik topik fiqh yang ingin dibahas (cth: Zakat Fitrah, Jual Beli Online)..." value="Zakat Fitrah" />
+      <input id="ar-input" type="text" placeholder="Kata kunci Arab (opsional)" />
+      <select id="mode-select" title="Pilih Mode Musyawarah">
+        <option value="agy" selected>Mode Agent agy (Real-Time)</option>
+        <option value="db">Mode Cepat (Pratinjau DB)</option>
+      </select>
+      <button class="emerald" id="btn-start">Mulai Musyawarah</button>
+      <button class="secondary" id="btn-prev">◀</button>
+      <button class="secondary" id="btn-play">⏸ Pause</button>
+      <button class="secondary" id="btn-next">▶</button>
+      <button class="secondary" id="btn-reset">Reset Kamera</button>
+      <button id="btn-pdf" title="Unduh Karya Tulis Akhir dalam format PDF Artikel Jurnal">📄 PDF Jurnal</button>
+    </div>
+  </div>
+
+  <script type="module">
+    import * as THREE from 'three';
+    import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+    import { CSS2DRenderer, CSS2DObject } from 'three/addons/renderers/CSS2DRenderer.js';
+
+    // 1. Scene, Camera, Renderers (Warm Majlis Syura Palette)
+    const container = document.getElementById('canvas-container');
+    const scene = new THREE.Scene();
+    scene.background = new THREE.Color(0x16110c);
+    scene.fog = new THREE.FogExp2(0x16110c, 0.016);
+
+    const camera = new THREE.PerspectiveCamera(48, window.innerWidth / window.innerHeight, 0.1, 140);
+    camera.position.set(0, 11.4, 20.8);
+
+    const renderer = new THREE.WebGLRenderer({ antialias: true });
+    renderer.setSize(window.innerWidth, window.innerHeight);
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+    renderer.shadowMap.enabled = true;
+    renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+    renderer.toneMapping = THREE.ACESFilmicToneMapping;
+    renderer.toneMappingExposure = 1.08;
+    container.appendChild(renderer.domElement);
+
+    const labelRenderer = new CSS2DRenderer();
+    labelRenderer.setSize(window.innerWidth, window.innerHeight);
+    labelRenderer.domElement.style.position = 'absolute';
+    labelRenderer.domElement.style.top = '0px';
+    labelRenderer.domElement.style.pointerEvents = 'none';
+    container.appendChild(labelRenderer.domElement);
+
+    const controls = new OrbitControls(camera, renderer.domElement);
+    controls.enableDamping = true;
+    controls.maxPolarAngle = Math.PI / 2.08;
+    controls.minDistance = 4;
+    controls.maxDistance = 32;
+    controls.target.set(0, 1.8, 0.5);
+
+    // 2. Warm Architectural Lighting
+    scene.add(new THREE.AmbientLight(0xffeedd, 0.65));
+
+    const mainLight = new THREE.DirectionalLight(0xfff4d6, 1.15);
+    mainLight.position.set(6, 14, 7);
+    mainLight.castShadow = true;
+    mainLight.shadow.mapSize.set(2048, 2048);
+    scene.add(mainLight);
+
+    const domeGlow = new THREE.PointLight(0xf59e0b, 2.0, 36);
+    domeGlow.position.set(0, 15.2, -1);
+    scene.add(domeGlow);
+
+    const podiumFill = new THREE.PointLight(0xfde68a, 1.1, 14);
+    podiumFill.position.set(0, 4.5, -5.2);
+    scene.add(podiumFill);
+
+    // Active Speaker Golden Spotlight + Soft Volumetric Cone
+    const activeSpot = new THREE.SpotLight(0xffe082, 6.0, 20, Math.PI / 8, 0.55);
+    activeSpot.position.set(0, 9.5, 0);
+    activeSpot.castShadow = true;
+    scene.add(activeSpot);
+    scene.add(activeSpot.target);
+
+    const beamCone = new THREE.Mesh(
+      new THREE.ConeGeometry(1.55, 8.8, 32, 1, true),
+      new THREE.MeshBasicMaterial({
+        color: 0xfde68a, transparent: true, opacity: 0.08,
+        side: THREE.DoubleSide, depthWrite: false
+      })
+    );
+    beamCone.visible = false;
+    scene.add(beamCone);
+
+    // 3. Procedural Textures (Walnut Wood & Islamic Mashrabiya Lattice)
+    function createMashrabiyaTexture() {
+      const c = document.createElement('canvas');
+      c.width = 512; c.height = 512;
+      const ctx = c.getContext('2d');
+      // Warm golden backlit background
+      const grad = ctx.createLinearGradient(0, 0, 0, 512);
+      grad.addColorStop(0, '#4d3319');
+      grad.addColorStop(0.5, '#7c5321');
+      grad.addColorStop(1, '#3d2612');
+      ctx.fillStyle = grad;
+      ctx.fillRect(0, 0, 512, 512);
+
+      // Islamic 8-point star / octagonal lattice
+      ctx.strokeStyle = '#2a1a0e';
+      ctx.lineWidth = 8;
+      const step = 64;
+      for (let y = 0; y <= 512; y += step) {
+        for (let x = 0; x <= 512; x += step) {
+          ctx.beginPath();
+          ctx.moveTo(x, y - step / 2);
+          ctx.lineTo(x + step / 2, y);
+          ctx.lineTo(x, y + step / 2);
+          ctx.lineTo(x - step / 2, y);
+          ctx.closePath();
+          ctx.stroke();
+
+          ctx.strokeStyle = '#d4af37';
+          ctx.lineWidth = 1.5;
+          ctx.strokeRect(x - 14, y - 14, 28, 28);
+          ctx.strokeStyle = '#2a1a0e';
+          ctx.lineWidth = 8;
+        }
+      }
+      const tex = new THREE.CanvasTexture(c);
+      tex.wrapS = THREE.RepeatWrapping;
+      tex.wrapT = THREE.RepeatWrapping;
+      tex.repeat.set(6, 2);
+      return tex;
+    }
+
+    const walnutMat = new THREE.MeshStandardMaterial({ color: 0x4e301d, roughness: 0.45, metalness: 0.1 });
+    const darkWalnutMat = new THREE.MeshStandardMaterial({ color: 0x331f12, roughness: 0.55, metalness: 0.1 });
+    const brassMat = new THREE.MeshStandardMaterial({ color: 0xd4af37, roughness: 0.28, metalness: 0.78 });
+    const emeraldLeatherMat = new THREE.MeshStandardMaterial({ color: 0x065f46, roughness: 0.48, metalness: 0.08 });
+    const marbleMat = new THREE.MeshStandardMaterial({ color: 0xd9cbb8, roughness: 0.32, metalness: 0.08 });
+
+    // 4. Architecture: Grand 27-Seat Amphitheater Floor, Carpet, Curved Mashrabiya Wall
+    const mainFloor = new THREE.Mesh(new THREE.CylinderGeometry(18.5, 18.5, 0.3, 56), marbleMat);
+    mainFloor.position.y = -0.15;
+    mainFloor.receiveShadow = true;
+    scene.add(mainFloor);
+
+    const carpet = new THREE.Mesh(
+      new THREE.CylinderGeometry(14.2, 14.2, 0.03, 56),
+      new THREE.MeshStandardMaterial({ color: 0x064e3b, roughness: 0.88 })
+    );
+    carpet.position.y = 0.015;
+    carpet.receiveShadow = true;
+    scene.add(carpet);
+
+    const goldRing = new THREE.Mesh(
+      new THREE.RingGeometry(14.15, 14.38, 64),
+      new THREE.MeshBasicMaterial({ color: 0xd4af37, side: THREE.DoubleSide })
+    );
+    goldRing.rotation.x = -Math.PI / 2;
+    goldRing.position.y = 0.035;
+    scene.add(goldRing);
+
+    const mashrabiyaTex = createMashrabiyaTexture();
+    mashrabiyaTex.repeat.set(7, 3);
+    const curvedWall = new THREE.Mesh(
+      new THREE.CylinderGeometry(18.2, 18.2, 16.2, 56, 1, true, Math.PI * 0.16, Math.PI * 1.68),
+      new THREE.MeshStandardMaterial({
+        map: mashrabiyaTex, side: THREE.BackSide, roughness: 0.65,
+        emissive: 0x3b220a, emissiveIntensity: 0.35
+      })
+    );
+    curvedWall.position.y = 8.1;
+    scene.add(curvedWall);
+
+    for (let i = -3; i <= 3; i++) {
+      const ang = (i * Math.PI) / 5.5 + Math.PI;
+      const px = Math.sin(ang) * 17.7;
+      const pz = Math.cos(ang) * 17.7;
+      const pillar = new THREE.Mesh(new THREE.CylinderGeometry(0.32, 0.36, 16.2, 16), darkWalnutMat);
+      pillar.position.set(px, 8.1, pz);
+      scene.add(pillar);
+      const cap = new THREE.Mesh(new THREE.CylinderGeometry(0.5, 0.34, 0.3, 16), brassMat);
+      cap.position.set(px, 16.0, pz);
+      scene.add(cap);
+    }
+
+    const ceilingBase = new THREE.Mesh(new THREE.CylinderGeometry(18.6, 18.6, 0.45, 8), darkWalnutMat);
+    ceilingBase.position.y = 16.5;
+    scene.add(ceilingBase);
+
+    const octCove1 = new THREE.Mesh(
+      new THREE.RingGeometry(5.5, 5.85, 8),
+      new THREE.MeshBasicMaterial({ color: 0xfde68a, side: THREE.DoubleSide })
+    );
+    octCove1.rotation.x = Math.PI / 2;
+    octCove1.position.y = 16.24;
+    scene.add(octCove1);
+
+    const octCove2 = new THREE.Mesh(
+      new THREE.RingGeometry(11.5, 11.85, 8),
+      new THREE.MeshBasicMaterial({ color: 0xd97706, side: THREE.DoubleSide })
+    );
+    octCove2.rotation.x = Math.PI / 2;
+    octCove2.position.y = 16.24;
+    scene.add(octCove2);
+
+    // Front Podium Platform (Walnut + Brass Trim)
+    const podiumStage = new THREE.Mesh(new THREE.BoxGeometry(8.4, 0.55, 3.6), darkWalnutMat);
+    podiumStage.position.set(0, 0.275, -5.8);
+    podiumStage.receiveShadow = true;
+    podiumStage.castShadow = true;
+    scene.add(podiumStage);
+
+    const podiumTrim = new THREE.Mesh(new THREE.BoxGeometry(8.5, 0.08, 3.7), brassMat);
+    podiumTrim.position.set(0, 0.55, -5.8);
+    scene.add(podiumTrim);
+
+    // 5. Large Curved Screen (Majlis al-Fiqh / Musyawarah Fiqh)
+    const screenCanvas = document.createElement('canvas');
+    screenCanvas.width = 1400;
+    screenCanvas.height = 680;
+    const sctx = screenCanvas.getContext('2d');
+    const screenTex = new THREE.CanvasTexture(screenCanvas);
+    screenTex.wrapS = THREE.RepeatWrapping;
+    screenTex.repeat.x = -1;
+
+    function drawScreen(topic, stageTitle, speakerName, bubbleText, stepIdx, totalSteps) {
+      // Rich dark walnut-navy background
+      sctx.fillStyle = '#120f0d';
+      sctx.fillRect(0, 0, 1400, 680);
+
+      // Ornate double gold frame
+      sctx.strokeStyle = '#d4af37';
+      sctx.lineWidth = 8;
+      sctx.strokeRect(14, 14, 1372, 652);
+      sctx.lineWidth = 2;
+      sctx.strokeRect(26, 26, 1348, 628);
+
+      // Top Header Banner
+      sctx.fillStyle = '#064e3b';
+      sctx.fillRect(30, 30, 1340, 102);
+      sctx.fillStyle = '#fde68a';
+      sctx.font = 'bold 30px sans-serif';
+      sctx.fillText('مجلس الفقه  •  MUSYAWARAH FIQH (32 AGENT • 8 TAHAP)', 54, 72);
+      sctx.fillStyle = '#ffffff';
+      sctx.font = 'bold 34px sans-serif';
+      sctx.fillText(`Topik: ${topic || 'Menunggu Topik...'}`, 54, 114);
+
+      // 8-Stage Flow Diagram
+      const phases = ['1. Tashwir', '2. Protokol', '3. Ahli', '4. Dalil', '5. 4 Mazhab', '6. Fatwa/Ukur', '7. Metodologi', '8. Jurnal'];
+      const activePhase = stageTitle.startsWith('1.') ? 0 : stageTitle.startsWith('2.') ? 1 : stageTitle.startsWith('3.') ? 2 : stageTitle.startsWith('4.') ? 3 : stageTitle.startsWith('5.') ? 4 : stageTitle.startsWith('6') ? 5 : stageTitle.startsWith('7.') ? 6 : 7;
+      phases.forEach((p, idx) => {
+        const bx = 42 + idx * 165;
+        sctx.fillStyle = idx === activePhase ? '#d4af37' : idx < activePhase ? '#059669' : '#261e18';
+        sctx.fillRect(bx, 154, 156, 54);
+        sctx.strokeStyle = '#d4af37';
+        sctx.lineWidth = 1.5;
+        sctx.strokeRect(bx, 154, 156, 54);
+        sctx.fillStyle = idx === activePhase ? '#1a120b' : '#fef3c7';
+        sctx.font = 'bold 15px sans-serif';
+        sctx.fillText(p, bx + 8, 187);
+      });
+
+      // Active Speech Card
+      sctx.fillStyle = '#1d1611';
+      sctx.fillRect(48, 236, 1304, 345);
+      sctx.strokeStyle = 'rgba(212, 175, 55, 0.7)';
+      sctx.lineWidth = 2;
+      sctx.strokeRect(48, 236, 1304, 345);
+
+      sctx.fillStyle = '#6ee7b7';
+      sctx.font = 'bold 27px sans-serif';
+      sctx.fillText(`${stageTitle}  —  ${speakerName}`, 76, 286);
+
+      sctx.fillStyle = '#fef9ef';
+      sctx.font = '32px sans-serif';
+      const words = (bubbleText || '').split(' ');
+      let line = '', y = 352;
+      for (const w of words) {
+        const test = line + w + ' ';
+        if (sctx.measureText(test).width > 1240 && line) {
+          sctx.fillText(line, 76, y);
+          line = w + ' ';
+          y += 46;
+          if (y > 540) break;
+        } else {
+          line = test;
+        }
+      }
+      if (line && y <= 545) sctx.fillText(line, 76, y);
+
+      sctx.fillStyle = '#d6c7b2';
+      sctx.font = '21px sans-serif';
+      sctx.fillText(`Tahap ${stepIdx + 1} / ${totalSteps || 1}   •   Rujukan Langsung: 35 Kitab Maktabah Syamilah (SQLite FTS5)`, 54, 626);
+      screenTex.needsUpdate = true;
+    }
+
+    // Curved screen arc
+    const curvedScreenGeo = new THREE.CylinderGeometry(12.2, 12.2, 5.8, 36, 1, true, Math.PI * 0.84, Math.PI * 0.32);
+    const screenMesh = new THREE.Mesh(
+      curvedScreenGeo,
+      new THREE.MeshBasicMaterial({ map: screenTex, side: THREE.BackSide })
+    );
+    screenMesh.position.set(0, 4.15, 3.7);
+    scene.add(screenMesh);
+
+    // Gold top & bottom frame bars for curved screen
+    const topBar = new THREE.Mesh(
+      new THREE.CylinderGeometry(12.28, 12.28, 0.16, 36, 1, true, Math.PI * 0.835, Math.PI * 0.33),
+      brassMat
+    );
+    topBar.position.set(0, 7.08, 3.7);
+    scene.add(topBar);
+    const botBar = topBar.clone();
+    botBar.position.y = 1.22;
+    scene.add(botBar);
+
+    // 6. 30 Agent Stations (Walnut Desks + Emerald Leather Chairs + Scholars)
+    function expertArc(deg, R = 12.1, cz = -1.0) {
+      const rad = (deg * Math.PI) / 180;
+      const x = Math.sin(rad) * R;
+      const z = cz + Math.cos(rad) * R;
+      const rotY = Math.atan2(-x, -1.5 - z);
+      return { pos: [x, 0, z], rotY };
+    }
+
+    const AGENTS = [
+      // Podium (Gold)
+      { id: 'pimpinan', name: 'Pimpinan Musyawarah', role: 'Koordinator Sidang', color: 0xd4af37, robe: 0x78350f, pos: [-1.15, 0.55, -5.45], rotY: 0 },
+      { id: 'notulis', name: 'Agent Notulis', role: 'Penyusun Risalah', color: 0xf59e0b, robe: 0x451a03, pos: [1.45, 0.55, -5.45], rotY: 0 },
+      // Sayap Kiri — Dalil, Fatwa Kontemporer & Pengukuran (Sky Blue / Cyan / Amber — simetris 4 kursi dengan Sayap Kanan)
+      { id: 'tafsir', name: 'Ahli Tafsir', role: '6 Kitab Tafsir Induk', color: 0x38bdf8, robe: 0x0c4a6e, pos: [-6.0, 0, -2.2], rotY: 0.68 },
+      { id: 'hadits', name: 'Ahli Hadits', role: 'Kutubus Sittah + Musnad', color: 0x0ea5e9, robe: 0x075985, pos: [-7.5, 0, -0.5], rotY: 0.82 },
+      { id: 'fatwa_kontemporer', name: 'Ahli Fatwa Kontemporer', role: 'Penelusur Fatwa & Arsip Link', color: 0x22d3ee, robe: 0x164e63, pos: [-6.1, 0, 1.2], rotY: 0.96 },
+      { id: 'pengukuran', name: 'Ahli Pengukuran', role: 'Logika Ukur & Ambang Batas', color: 0xfbbf24, robe: 0x713f12, pos: [-7.8, 0, 2.5], rotY: 1.1 },
+      // Barisan Tengah — 4 Mazhab (Emerald)
+      { id: 'syafii', name: 'Mazhab Syafi\'i', role: '7 Kitab Mu\'tamad', color: 0x10b981, robe: 0x064e3b, pos: [-3.5, 0, 3.85], rotY: 2.75 },
+      { id: 'hanafi', name: 'Mazhab Hanafi', role: '5 Kitab Mu\'tamad', color: 0x059669, robe: 0x065f46, pos: [-1.2, 0, 4.65], rotY: 3.0 },
+      { id: 'maliki', name: 'Mazhab Maliki', role: '5 Kitab Mu\'tamad', color: 0x14b8a6, robe: 0x115e59, pos: [1.2, 0, 4.65], rotY: -3.0 },
+      { id: 'hanbali', name: 'Mazhab Hanbali', role: '5 Kitab Mu\'tamad', color: 0x34d399, robe: 0x047857, pos: [3.5, 0, 3.85], rotY: -2.75 },
+      // Sayap Kanan — Dewan Metodologi: Pimpinan + 3 Ahli Metodologi (Purple/Amethyst)
+      { id: 'pimpinan_metodologi', name: 'Pimpinan Ahli Metodologi', role: 'Ketua Dewan Tarjih', color: 0xe879f9, robe: 0x6b21a8, pos: [6.0, 0, -2.2], rotY: -0.68 },
+      { id: 'metodologi_iifa', name: 'Ahli Metodologi IIFA–OKI', role: 'Metodologi IIFA–OKI', color: 0xa855f7, robe: 0x4c1d95, pos: [7.5, 0, -0.5], rotY: -0.82 },
+      { id: 'metodologi_ushul', name: 'Ahli Metodologi Ushul Ifta\'', role: 'Metodologi Ushul al-Ifta\'', color: 0xc084fc, robe: 0x581c87, pos: [6.1, 0, 1.2], rotY: -0.96 },
+      { id: 'metodologi_mui', name: 'Ahli Metodologi MUI', role: 'Metodologi MUI', color: 0xd946ef, robe: 0x701a75, pos: [7.8, 0, 2.5], rotY: -1.1 },
+      // Barisan Luar — 6 Panel Ahl al-Khibrah × 3 (18 Kursi sejajar pada satu busur melengkung rapi)
+      // Panel 1: Medis
+      { id: 'ahli_medis_pro', name: 'Medis (Pro)', role: 'Ahli Medis Pro', color: 0x2dd4bf, robe: 0x115e59, ...expertArc(-80) },
+      { id: 'ahli_medis_pimpinan', name: 'Pimpinan Medis', role: 'Ketua Panel Medis', color: 0xf97316, robe: 0x9a3412, ...expertArc(-72) },
+      { id: 'ahli_medis_kontra', name: 'Medis (Kontra)', role: 'Ahli Medis Kontra', color: 0xf43f5e, robe: 0x881337, ...expertArc(-64) },
+      // Panel 2: Ekonomi
+      { id: 'ahli_ekonomi_pro', name: 'Ekonomi (Pro)', role: 'Ahli Ekonomi Pro', color: 0x2dd4bf, robe: 0x115e59, ...expertArc(-52) },
+      { id: 'ahli_ekonomi_pimpinan', name: 'Pimpinan Ekonomi', role: 'Ketua Panel Ekonomi', color: 0xf97316, robe: 0x7c2d12, ...expertArc(-44) },
+      { id: 'ahli_ekonomi_kontra', name: 'Ekonomi (Kontra)', role: 'Ahli Ekonomi Kontra', color: 0xf43f5e, robe: 0x881337, ...expertArc(-36) },
+      // Panel 3: Teknologi
+      { id: 'ahli_teknologi_pro', name: 'Teknologi (Pro)', role: 'Ahli Teknologi Pro', color: 0x2dd4bf, robe: 0x115e59, ...expertArc(-24) },
+      { id: 'ahli_teknologi_pimpinan', name: 'Pimpinan Teknologi', role: 'Ketua Panel Teknologi', color: 0xf97316, robe: 0x9a3412, ...expertArc(-16) },
+      { id: 'ahli_teknologi_kontra', name: 'Teknologi (Kontra)', role: 'Ahli Teknologi Kontra', color: 0xf43f5e, robe: 0x881337, ...expertArc(-8) },
+      // Panel 4: Tim Statistik
+      { id: 'ahli_statistik_pro', name: 'Statistik (Pro)', role: 'Ahli Statistik Pro', color: 0x2dd4bf, robe: 0x115e59, ...expertArc(8) },
+      { id: 'ahli_statistik_pimpinan', name: 'Pimpinan Statistik', role: 'Ketua Tim Statistik', color: 0xf97316, robe: 0x7c2d12, ...expertArc(16) },
+      { id: 'ahli_statistik_kontra', name: 'Statistik (Kontra)', role: 'Ahli Statistik Kontra', color: 0xf43f5e, robe: 0x881337, ...expertArc(24) },
+      // Panel 5: Sains & Falak
+      { id: 'ahli_sains_falak_pro', name: 'Sains/Falak (Pro)', role: 'Ahli Sains Pro', color: 0x2dd4bf, robe: 0x115e59, ...expertArc(36) },
+      { id: 'ahli_sains_falak_pimpinan', name: 'Pimpinan Sains', role: 'Ketua Panel Sains/Falak', color: 0xf97316, robe: 0x7c2d12, ...expertArc(44) },
+      { id: 'ahli_sains_falak_kontra', name: 'Sains/Falak (Kontra)', role: 'Ahli Sains Kontra', color: 0xf43f5e, robe: 0x881337, ...expertArc(52) },
+      // Panel 6: Sosial & Hukum
+      { id: 'ahli_sosial_hukum_pro', name: 'Sosial/Hukum (Pro)', role: 'Ahli Sosial Pro', color: 0x2dd4bf, robe: 0x115e59, ...expertArc(64) },
+      { id: 'ahli_sosial_hukum_pimpinan', name: 'Pimpinan Sosial', role: 'Ketua Panel Sosial/Hukum', color: 0xf97316, robe: 0x9a3412, ...expertArc(72) },
+      { id: 'ahli_sosial_hukum_kontra', name: 'Sosial/Hukum (Kontra)', role: 'Ahli Sosial Kontra', color: 0xf43f5e, robe: 0x881337, ...expertArc(80) },
+    ];
+
+    const agentMap = {};
+    const clickableMeshes = [];
+
+    function createAgentStation(cfg) {
+      const group = new THREE.Group();
+      group.position.set(...cfg.pos);
+      group.rotation.y = cfg.rotY;
+
+      // Emerald Leather Executive Chair with Walnut Frame
+      const seat = new THREE.Mesh(new THREE.BoxGeometry(0.92, 0.14, 0.82), emeraldLeatherMat);
+      seat.position.y = 0.5;
+      seat.castShadow = true;
+      group.add(seat);
+
+      const back = new THREE.Mesh(new THREE.BoxGeometry(0.92, 1.0, 0.14), emeraldLeatherMat);
+      back.position.set(0, 0.98, -0.36);
+      back.castShadow = true;
+      group.add(back);
+
+      const armL = new THREE.Mesh(new THREE.BoxGeometry(0.1, 0.22, 0.72), walnutMat);
+      armL.position.set(-0.46, 0.68, -0.02);
+      group.add(armL);
+      const armR = armL.clone();
+      armR.position.x = 0.46;
+      group.add(armR);
+
+      // Walnut Conference Desk with Brass Trim
+      const desk = new THREE.Mesh(new THREE.BoxGeometry(1.55, 0.8, 0.62), walnutMat);
+      desk.position.set(0, 0.4, 0.8);
+      desk.castShadow = true;
+      desk.receiveShadow = true;
+      group.add(desk);
+
+      const deskTrim = new THREE.Mesh(new THREE.BoxGeometry(1.58, 0.05, 0.65), brassMat);
+      deskTrim.position.set(0, 0.81, 0.8);
+      group.add(deskTrim);
+
+      // Small open kitab + desk microphone
+      const kitab = new THREE.Mesh(
+        new THREE.BoxGeometry(0.42, 0.04, 0.3),
+        new THREE.MeshStandardMaterial({ color: 0xfef3c7, roughness: 0.7 })
+      );
+      kitab.position.set(-0.18, 0.85, 0.78);
+      group.add(kitab);
+
+      const mic = new THREE.Mesh(new THREE.CylinderGeometry(0.015, 0.02, 0.24, 8), brassMat);
+      mic.position.set(0.32, 0.94, 0.82);
+      mic.rotation.x = -0.35;
+      group.add(mic);
+
+      // Glowing Wing Indicator Strip
+      const stripMat = new THREE.MeshStandardMaterial({
+        color: cfg.color, emissive: cfg.color, emissiveIntensity: 0.4
+      });
+      const strip = new THREE.Mesh(new THREE.BoxGeometry(1.38, 0.07, 0.06), stripMat);
+      strip.position.set(0, 0.72, 1.12);
+      group.add(strip);
+
+      // Stylized Seated Scholar Avatar (Robe + Head + Turban/Cap)
+      const robeMat = new THREE.MeshStandardMaterial({ color: cfg.robe, roughness: 0.65 });
+      const torso = new THREE.Mesh(new THREE.CylinderGeometry(0.27, 0.36, 0.82, 18), robeMat);
+      torso.position.set(0, 0.98, 0.02);
+      torso.castShadow = true;
+      torso.userData.agentId = cfg.id;
+      clickableMeshes.push(torso);
+      group.add(torso);
+
+      const head = new THREE.Mesh(
+        new THREE.SphereGeometry(0.22, 20, 20),
+        new THREE.MeshStandardMaterial({ color: 0xf5d0a9, roughness: 0.55 })
+      );
+      head.position.set(0, 1.56, 0.04);
+      head.castShadow = true;
+      head.userData.agentId = cfg.id;
+      clickableMeshes.push(head);
+      group.add(head);
+
+      // Subtle white imamah/peci cap
+      const cap = new THREE.Mesh(
+        new THREE.CylinderGeometry(0.21, 0.23, 0.14, 18),
+        new THREE.MeshStandardMaterial({ color: 0xfef9ef, roughness: 0.7 })
+      );
+      cap.position.set(0, 1.72, 0.04);
+      group.add(cap);
+
+      // Nameplate (CSS2D)
+      const nameDiv = document.createElement('div');
+      nameDiv.className = 'agent-label';
+      nameDiv.textContent = cfg.name;
+      const nameObj = new CSS2DObject(nameDiv);
+      nameObj.position.set(0, 2.04, 0.04);
+      group.add(nameObj);
+
+      // Floating Speech Bubble above head (CSS2D)
+      const bubbleDiv = document.createElement('div');
+      bubbleDiv.className = 'speech-bubble';
+      bubbleDiv.textContent = '';
+      const bubbleObj = new CSS2DObject(bubbleDiv);
+      bubbleObj.position.set(0, 2.75, 0.04);
+      group.add(bubbleObj);
+
+      scene.add(group);
+      agentMap[cfg.id] = { cfg, group, head, cap, stripMat, bubbleDiv };
+    }
+
+    AGENTS.forEach(createAgentStation);
+    drawScreen('Zakat Fitrah', 'Siap Musyawarah', 'Pimpinan Musyawarah', 'Ketik topik fiqh di bawah lalu klik "Mulai Musyawarah" untuk menjalankan sidang 12 agent secara langsung.', 0, 12);
+
+    // 7. Playback & Live API Integration
+    let session = null;
+    let currentStep = 0;
+    let isPlaying = false;
+    let timer = null;
+
+    const panelStage = document.getElementById('panel-stage');
+    const panelSpeaker = document.getElementById('panel-speaker');
+    const panelBubble = document.getElementById('panel-bubble');
+    const panelDetail = document.getElementById('panel-detail');
+    const panelCitation = document.getElementById('panel-citation');
+    const stepperEl = document.getElementById('stepper');
+    const btnPlay = document.getElementById('btn-play');
+
+    function renderStep(idx) {
+      if (!session || !session.steps.length) return;
+      currentStep = Math.max(0, Math.min(idx, session.steps.length - 1));
+      const step = session.steps[currentStep];
+
+      Object.values(agentMap).forEach((a) => {
+        a.bubbleDiv.classList.remove('visible');
+        a.stripMat.emissiveIntensity = 0.3;
+      });
+
+      const speaker = agentMap[step.agentId];
+      if (speaker) {
+        speaker.bubbleDiv.textContent = step.bubble;
+        speaker.bubbleDiv.classList.add('visible');
+        speaker.stripMat.emissiveIntensity = 2.6;
+
+        const wp = new THREE.Vector3();
+        speaker.group.getWorldPosition(wp);
+        activeSpot.position.set(wp.x, 9.0, wp.z);
+        activeSpot.target.position.copy(wp);
+
+        beamCone.position.set(wp.x, 4.4, wp.z);
+        beamCone.visible = true;
+      }
+
+      const spName = speaker ? speaker.cfg.name : step.agentId;
+      panelStage.textContent = step.stage;
+      panelSpeaker.textContent = spName;
+      panelBubble.textContent = step.bubble;
+      panelDetail.textContent = step.detail;
+      panelCitation.textContent = step.citation;
+
+      drawScreen(session.topic, step.stage, spName, step.bubble, currentStep, session.steps.length);
+
+      stepperEl.innerHTML = session.steps
+        .map((_, i) => `<div class="step-pip ${i < currentStep ? 'done' : i === currentStep ? 'active' : ''}"></div>`)
+        .join('');
+    }
+
+    function startAutoPlay() {
+      stopAutoPlay();
+      isPlaying = true;
+      btnPlay.textContent = '⏸ Pause';
+      timer = setInterval(() => {
+        if (!session) return;
+        if (currentStep < session.steps.length - 1) {
+          renderStep(currentStep + 1);
+        } else {
+          stopAutoPlay();
+        }
+      }, 4500);
+    }
+
+    function stopAutoPlay() {
+      isPlaying = false;
+      btnPlay.textContent = '▶ Lanjut';
+      if (timer) clearInterval(timer);
+      timer = null;
+    }
+
+    let activeEventSource = null;
+    let lastResultFolder = '';
+
+    async function startMusyawarah() {
+      const topic = document.getElementById('topic-input').value.trim() || 'Zakat Fitrah';
+      const ar_query = document.getElementById('ar-input').value.trim();
+      const mode = document.getElementById('mode-select').value;
+
+      stopAutoPlay();
+      if (activeEventSource) {
+        activeEventSource.close();
+        activeEventSource = null;
+      }
+
+      Object.values(agentMap).forEach((a) => {
+        a.bubbleDiv.classList.remove('visible');
+        a.stripMat.emissiveIntensity = 0.3;
+      });
+
+      if (mode === 'agy') {
+        session = { topic, ar_query, steps: [] };
+        currentStep = 0;
+        panelStage.textContent = 'Menghubungkan ke agy CLI...';
+        panelSpeaker.textContent = '12 Agent Bersiap (SKILL.md)';
+        panelBubble.textContent = 'Setiap agent akan dijalankan langsung via agy menggunakan SKILL.md masing-masing secara paralel.';
+        drawScreen(topic, '1. Memulai Sidang agy', '12 Agent Aktif', 'Menjalankan agent-agent via agy CLI secara real-time...', 0, 12);
+
+        const url = `/api/musyawarah-stream?topic=${encodeURIComponent(topic)}&ar_query=${encodeURIComponent(ar_query)}`;
+        activeEventSource = new EventSource(url);
+        activeEventSource.onmessage = (ev) => {
+          const msg = JSON.parse(ev.data);
+          if (msg.type === 'thinking') {
+            const ag = agentMap[msg.agentId];
+            if (ag) {
+              ag.bubbleDiv.textContent = '⏳ ' + msg.bubble;
+              ag.bubbleDiv.classList.add('visible');
+              ag.stripMat.emissiveIntensity = 1.8;
+            }
+            panelStage.textContent = msg.stage;
+          } else if (msg.type === 'result') {
+            session.steps.push(msg.step);
+            renderStep(session.steps.length - 1);
+          } else if (msg.type === 'done') {
+            activeEventSource.close();
+            activeEventSource = null;
+            if (msg.folder) lastResultFolder = msg.folder;
+            panelStage.textContent = 'Sidang Selesai • PDF Jurnal Siap';
+          }
+        };
+        activeEventSource.onerror = () => {
+          if (activeEventSource) {
+            activeEventSource.close();
+            activeEventSource = null;
+          }
+        };
+        return;
+      }
+
+      panelStage.textContent = 'Menelusuri 35 Kitab...';
+      panelSpeaker.textContent = 'Memproses Musyawarah...';
+
+      try {
+        const res = await fetch('/api/musyawarah', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ topic, ar_query })
+        });
+        session = await res.json();
+        renderStep(0);
+        startAutoPlay();
+      } catch (err) {
+        panelStage.textContent = 'Error Koneksi';
+        panelBubble.textContent = 'Pastikan server.py sedang berjalan: ' + err.message;
+      }
+    }
+
+    document.getElementById('btn-start').addEventListener('click', startMusyawarah);
+    document.getElementById('topic-input').addEventListener('keydown', (e) => { if (e.key === 'Enter') startMusyawarah(); });
+    document.getElementById('btn-prev').addEventListener('click', () => { stopAutoPlay(); renderStep(currentStep - 1); });
+    document.getElementById('btn-next').addEventListener('click', () => { stopAutoPlay(); renderStep(currentStep + 1); });
+    btnPlay.addEventListener('click', () => { isPlaying ? stopAutoPlay() : startAutoPlay(); });
+    document.getElementById('btn-reset').addEventListener('click', () => {
+      camera.position.set(0, 11.4, 20.8);
+      controls.target.set(0, 1.8, 0.5);
+    });
+
+    document.getElementById('btn-pdf').addEventListener('click', async () => {
+      const btn = document.getElementById('btn-pdf');
+      const oldTxt = btn.textContent;
+      btn.textContent = '⏳ Membuat PDF...';
+      try {
+        const q = lastResultFolder ? `?folder=${encodeURIComponent(lastResultFolder)}` : '';
+        const res = await fetch(`/api/download-pdf${q}`);
+        if (!res.ok) {
+          alert('Belum ada karya tulis di folder hasil/. Jalankan Mode Agent agy terlebih dahulu.');
+          return;
+        }
+        const blob = await res.blob();
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = (lastResultFolder || 'karya-tulis-musyawarah') + '.pdf';
+        document.body.appendChild(a);
+        a.click();
+        a.remove();
+        URL.revokeObjectURL(url);
+      } catch (err) {
+        alert('Gagal mengunduh PDF: ' + err.message);
+      } finally {
+        btn.textContent = oldTxt;
+      }
+    });
+
+    // Click any scholar in 3D to jump to their turn
+    const raycaster = new THREE.Raycaster();
+    const mouse = new THREE.Vector2();
+    renderer.domElement.addEventListener('click', (event) => {
+      mouse.x = (event.clientX / window.innerWidth) * 2 - 1;
+      mouse.y = -(event.clientY / window.innerHeight) * 2 + 1;
+      raycaster.setFromCamera(mouse, camera);
+      const hits = raycaster.intersectObjects(clickableMeshes);
+      if (hits.length > 0) {
+        const aid = hits[0].object.userData.agentId;
+        if (session) {
+          const stepIdx = session.steps.findIndex((s) => s.agentId === aid);
+          if (stepIdx >= 0) {
+            stopAutoPlay();
+            renderStep(stepIdx);
+            return;
+          }
+        }
+        const a = agentMap[aid];
+        if (a) {
+          panelStage.textContent = 'Profil Agent';
+          panelSpeaker.textContent = a.cfg.name;
+          panelBubble.textContent = a.cfg.role;
+        }
+      }
+    });
+
+    window.addEventListener('resize', () => {
+      camera.aspect = window.innerWidth / window.innerHeight;
+      camera.updateProjectionMatrix();
+      renderer.setSize(window.innerWidth, window.innerHeight);
+      labelRenderer.setSize(window.innerWidth, window.innerHeight);
+    });
+
+    const clock = new THREE.Clock();
+    function animate() {
+      requestAnimationFrame(animate);
+      const t = clock.getElapsedTime();
+      if (session && session.steps[currentStep]) {
+        const active = agentMap[session.steps[currentStep].agentId];
+        if (active) {
+          const dy = Math.sin(t * 5) * 0.025;
+          active.head.position.y = 1.56 + dy;
+          active.cap.position.y = 1.72 + dy;
+        }
+      }
+      controls.update();
+      renderer.render(scene, camera);
+      labelRenderer.render(scene, camera);
+    }
+    animate();
+  </script>
+</body>
+</html>
