@@ -361,7 +361,7 @@
 
   <div class="bottom-dock">
     <div class="dock-card">
-      <input id="topic-input" type="text" placeholder="Ketik topik fiqh yang ingin dibahas (cth: Zakat Fitrah, Jual Beli Online)..." value="Zakat Fitrah" />
+      <input id="topic-input" type="text" placeholder="input topik disini" />
       <input id="ar-input" type="text" placeholder="Kata kunci Arab (opsional)" />
       <button class="emerald" id="btn-start">Mulai Musyawarah</button>
       <button class="secondary" id="btn-prev">◀</button>
@@ -1151,8 +1151,16 @@
     });
 
     async function startMusyawarah() {
-      const topic = document.getElementById('topic-input').value.trim() || 'Zakat Fitrah';
-      const ar_query = document.getElementById('ar-input').value.trim();
+      const topicEl = document.getElementById('topic-input');
+      const arEl = document.getElementById('ar-input');
+      const topic = topicEl.value.trim();
+      const ar_query = arEl.value.trim();
+
+      if (!topic) {
+        topicEl.focus();
+        alert('Silakan masukkan topik pembahasan terlebih dahulu.');
+        return;
+      }
 
       try {
         const res = await fetch('/api/queue', {
@@ -1166,6 +1174,8 @@
           return;
         }
         if (data.queue) renderQueueSnapshot(data.queue);
+        topicEl.value = '';
+        arEl.value = '';
         const job = data.job;
         if (job.status === 'running' || (!activeEventSource && !data.queue?.active)) {
           connectToJobStream(job);
