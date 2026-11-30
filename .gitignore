@@ -13,3 +13,8 @@ file pub/
 kitab-rujukan-inti/**/_indeks/kitab.db
 kitab-rujukan-inti/**/*_md/*.md
 !kitab-rujukan-inti/**/*_md/info-kitab.md
+
+
+# Arsip hasil musyawarah lokal (tidak diunggah ke GitHub)
+hasil/
+*.zip
