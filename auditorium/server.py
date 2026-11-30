@@ -382,6 +382,16 @@ EXPERT_DOMAINS = {
     "statistik": ("Tim Statistik & Data", "statistik", "general", "statistics quantitative meta-analysis empirical"),
 }
 
+HADITS_KITAB_SPECS = [
+    ("hadits_bukhari", "agent-hadits-bukhari", "Shahih al-Bukhari", "01_Shahih-al-Bukhari_md"),
+    ("hadits_muslim", "agent-hadits-muslim", "Shahih Muslim", "02_Shahih-Muslim_md"),
+    ("hadits_abudawud", "agent-hadits-abudawud", "Sunan Abi Dawud", "03_Sunan-Abi-Dawud_md"),
+    ("hadits_tirmidzi", "agent-hadits-tirmidzi", "Jami' al-Tirmidzi", "04_Jami-al-Tirmidzi_md"),
+    ("hadits_nasai", "agent-hadits-nasai", "Sunan al-Nasa'i", "05_Sunan-al-Nasai_md"),
+    ("hadits_ibnmajah", "agent-hadits-ibnmajah", "Sunan Ibn Majah", "06_Sunan-Ibn-Majah_md"),
+    ("hadits_ahmad", "agent-hadits-ahmad", "Musnad Ahmad", "07_Musnad-Ahmad_md"),
+]
+
 AGENT_SKILL_MAP = {
     "pimpinan": ("agent-pimpinan-musyawarah", None),
     "tafsir": ("agent-ahli-tafsir", "kitab-tafsir"),
@@ -399,6 +409,8 @@ AGENT_SKILL_MAP = {
     "notulis": ("agent-notulis", None),
     "asisten_peninjau": ("agent-asisten-peninjau", None),
 }
+for _hid, _hfolder, _hlabel, _hkitab in HADITS_KITAB_SPECS:
+    AGENT_SKILL_MAP[_hid] = (_hfolder, "kitab-hadits-utama")
 for _code, (_label, _slug, _jdom, _jkw) in EXPERT_DOMAINS.items():
     for _role in ("pro", "kontra", "pimpinan"):
         AGENT_SKILL_MAP[f"ahli_{_code}_{_role}"] = (f"agent-ahli-{_slug}-{_role}", _jdom)
@@ -748,7 +760,7 @@ def format_and_index_kitab(category: str, title: str, author: str, publisher: st
     }
 
 
-def search_category_db(category: str, ar_query: str, limit: int = 4):
+def search_category_db(category: str, ar_query: str, limit: int = 4, kitab_filter: str = None):
     db_path = os.path.join(KITAB_ROOT, category, "_indeks", "kitab.db")
     if not os.path.exists(db_path):
         return []
@@ -765,15 +777,26 @@ def search_category_db(category: str, ar_query: str, limit: int = 4):
             if not tokens:
                 continue
             fts_query = " AND ".join(tokens)
-            rows = conn.execute(
-                """
-                SELECT kitab, file, start_line, page_info, text_orig
-                FROM pages_fts
-                WHERE text_norm MATCH ?
-                LIMIT ?
-                """,
-                (fts_query, max(2, limit)),
-            ).fetchall()
+            if kitab_filter:
+                rows = conn.execute(
+                    """
+                    SELECT kitab, file, start_line, page_info, text_orig
+                    FROM pages_fts
+                    WHERE text_norm MATCH ? AND kitab = ?
+                    LIMIT ?
+                    """,
+                    (fts_query, kitab_filter, max(2, limit)),
+                ).fetchall()
+            else:
+                rows = conn.execute(
+                    """
+                    SELECT kitab, file, start_line, page_info, text_orig
+                    FROM pages_fts
+                    WHERE text_norm MATCH ?
+                    LIMIT ?
+                    """,
+                    (fts_query, max(2, limit)),
+                ).fetchall()
             for kitab, file_rel, line_no, page_info, text_orig in rows:
                 key = (kitab, file_rel, line_no)
                 if key in seen:
@@ -1090,31 +1113,69 @@ def stream_agy_musyawarah(topic: str, explicit_ar: str, emit):
 
     expert_ctx = "\n\n".join(expert_summaries) if expert_summaries else "Tidak ada Panel Ahli yang ditunjuk (perkara ibadah murni)."
 
-    # Tahap 4 (Paralel): Ahli Tafsir & Ahli Hadits
-    dalil_specs = [
-        ("tafsir", "4. Dalil Al-Qur'an & Tafsir", "kitab-tafsir"),
-        ("hadits", "4. Dalil Hadits Utama", "kitab-hadits-utama"),
-    ]
-    for aid, stg, _ in dalil_specs:
-        emit({"type": "thinking", "agentId": aid, "stage": stg, "bubble": f"Menelusuri kitab ({ar_query})..."})
+    # Tahap 4 (Paralel): Ahli Tafsir + 7 Agent Spesialis Kitab Hadits (1 kitab = 1 agent) -> Ketua Panel Hadits (Takhrij)
+    emit({"type": "thinking", "agentId": "tafsir", "stage": "4. Dalil Al-Qur'an & Tafsir", "bubble": f"Menelusuri 6 kitab tafsir ({ar_query})..."})
+    for hid, _, hlabel, _ in HADITS_KITAB_SPECS:
+        emit({"type": "thinking", "agentId": hid, "stage": f"4. Hadits — {hlabel}", "bubble": f"Menelusuri {hlabel} ({ar_query})..."})
 
     dalil_results = {}
+    hadits_book_results = {}
 
-    def run_dalil(aid, stg, cat):
-        hits = search_category_db(cat, ar_query, 3)
+    def run_tafsir():
+        hits = search_category_db("kitab-tafsir", ar_query, 4)
         ctx = "\n".join(f"- {h['kitab']} ({h['page']} | {h['file']}): {h['excerpt']}" for h in hits) or "Tidak ada cuplikan langsung di DB."
         return run_agy_agent(
-            aid,
-            stg,
-            f"Topik: \"{topic}\" ({ar_query}).\nProtokol Metodologi: {protocol_res['bubble']}\n\nHasil pencarian kitab lokal Anda:\n{ctx}\n\nSampaikan dalil pokok terbaik dari cuplikan kitab di atas secara lengkap dan akurat. WAJIB salin TEKS ARAB ASLI (verbatim, 1-3 kalimat syahid yang relevan) persis dari kitab lokal di atas disertai terjemahan bahasa Indonesianya dan rujukan Juz/Hlm./No. Hadits — DILARANG mengarang teks Arab.",
+            "tafsir",
+            "4. Dalil Al-Qur'an & Tafsir",
+            f"Topik: \"{topic}\" ({ar_query}).\nProtokol Metodologi: {protocol_res['bubble']}\n\nHasil pencarian kitab tafsir lokal Anda:\n{ctx}\n\nSampaikan dalil pokok terbaik dari cuplikan kitab di atas secara lengkap dan akurat. WAJIB salin TEKS ARAB ASLI (verbatim, 1-3 kalimat syahid yang relevan) persis dari kitab lokal di atas disertai terjemahan bahasa Indonesianya dan rujukan Juz/Hlm. — DILARANG mengarang teks Arab.",
         )
 
-    with ThreadPoolExecutor(max_workers=2) as ex:
-        futs = {ex.submit(run_dalil, aid, stg, cat): aid for aid, stg, cat in dalil_specs}
-        for fut in as_completed(futs):
-            res = fut.result()
-            dalil_results[res["agentId"]] = res
-            emit({"type": "result", "step": res})
+    def run_hadits_book(hid, hlabel, hkitab):
+        hits = search_category_db("kitab-hadits-utama", ar_query, 4, kitab_filter=hkitab)
+        ctx = "\n".join(f"- {h['kitab']} ({h['page']} | {h['file']}): {h['excerpt']}" for h in hits) or f"Tidak ada cuplikan langsung untuk kata kunci '{ar_query}' di {hlabel}."
+        return run_agy_agent(
+            hid,
+            f"4. Hadits — {hlabel}",
+            (
+                f"Topik: \"{topic}\" ({ar_query}).\n"
+                f"Anda adalah spesialis eksklusif kitab **{hlabel}**.\n"
+                f"Hasil pencarian khusus pada `{hkitab}`:\n{ctx}\n\n"
+                f"Laporkan hadits paling relevan dari {hlabel}. WAJIB salin TEKS ARAB ASLI matan hadits secara verbatim persis dari cuplikan di atas beserta terjemahan bahasa Indonesia, Juz, halaman, dan nomor hadits. Bila tidak ditemukan hadits langsung yang relevan di {hlabel}, nyatakan secara jujur."
+            ),
+        )
+
+    with ThreadPoolExecutor(max_workers=8) as ex:
+        fut_tafsir = ex.submit(run_tafsir)
+        fut_books = {ex.submit(run_hadits_book, hid, hlabel, hkitab): (hid, hlabel) for hid, _, hlabel, hkitab in HADITS_KITAB_SPECS}
+        res_t = fut_tafsir.result()
+        dalil_results["tafsir"] = res_t
+        emit({"type": "result", "step": res_t})
+        for fut in as_completed(fut_books):
+            hid, hlabel = fut_books[fut]
+            res_b = fut.result()
+            hadits_book_results[hlabel] = res_b
+            emit({"type": "result", "step": res_b})
+
+    # Ketua Panel Hadits (Ahli Takhrij) mensintesis temuan 7 kitab hadits
+    emit({"type": "thinking", "agentId": "hadits", "stage": "4. Sintesis & Takhrij 7 Kitab Hadits", "bubble": "Mensintesis 7 kitab hadits (muttafaq 'alaih, syawahid & derajat)..."})
+    books_ctx = "\n\n".join(
+        f"### {hlabel}\n{res_b['detail']} ({res_b['citation']})"
+        for hlabel, res_b in hadits_book_results.items()
+    )
+    hadits_lead_res = run_agy_agent(
+        "hadits",
+        "4. Sintesis & Takhrij 7 Kitab Hadits",
+        (
+            f"Topik: \"{topic}\" ({ar_query}).\n"
+            f"Sebagai Ketua Panel Hadits (Ahli Takhrij), sintesiskan laporan dari 7 Agent Spesialis Kitab Hadits berikut:\n\n{books_ctx}\n\n"
+            f"Tugas Anda:\n"
+            f"1. Gabungkan jalur periwayatan untuk matan hadits yang sama (tandai muttafaq 'alaih bila ada di Bukhari & Muslim, atau sebutkan syawahid dari Sunan Arba'ah & Musnad Ahmad).\n"
+            f"2. Jelaskan derajat setiap hadits utama (shahih/hasan/dha'if).\n"
+            f"3. WAJIB pertahankan TEKS ARAB ASLI (verbatim) matan hadits terbaik beserta terjemahan bahasa Indonesia, Juz, halaman, dan nomor hadits dari laporan kitab di atas."
+        ),
+    )
+    dalil_results["hadits"] = hadits_lead_res
+    emit({"type": "result", "step": hadits_lead_res})
 
     # Tahap 5 (Paralel): 4 Mazhab
     mazhab_specs = [

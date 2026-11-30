@@ -897,7 +897,13 @@
         a.stripMat.emissiveIntensity = 0.3;
       });
 
-      const speaker = agentMap[step.agentId];
+      function resolveSeatAgent(aid) {
+        if (agentMap[aid]) return agentMap[aid];
+        if (aid && aid.startsWith('hadits_')) return agentMap['hadits'];
+        return null;
+      }
+
+      const speaker = resolveSeatAgent(step.agentId);
       if (speaker) {
         speaker.bubbleDiv.textContent = step.bubble;
         speaker.bubbleDiv.classList.add('visible');
@@ -912,7 +918,7 @@
         beamCone.visible = true;
       }
 
-      const spName = speaker ? speaker.cfg.name : step.agentId;
+      const spName = (agentMap[step.agentId] ? agentMap[step.agentId].cfg.name : step.stage.replace(/^4\.\s*/, '')) || step.agentId;
       panelStage.textContent = step.stage;
       panelSpeaker.textContent = spName;
       panelBubble.textContent = step.bubble;
@@ -1006,7 +1012,7 @@
           if (msg.job && msg.job.folder) lastResultFolder = msg.job.folder;
           refreshQueuePanel();
         } else if (msg.type === 'thinking') {
-          const ag = agentMap[msg.agentId];
+          const ag = agentMap[msg.agentId] || (msg.agentId && msg.agentId.startsWith('hadits_') ? agentMap['hadits'] : null);
           if (ag) {
             ag.bubbleDiv.textContent = '⏳ ' + msg.bubble;
             ag.bubbleDiv.classList.add('visible');
