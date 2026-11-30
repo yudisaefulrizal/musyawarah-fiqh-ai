@@ -48,7 +48,7 @@ def _read_hasil_archive(exclude_folders=None):
         full = os.path.join(hasil_root, entry)
         if not os.path.isdir(full):
             continue
-        mds = [f for f in os.listdir(full) if f.endswith(".md")]
+        mds = [f for f in os.listdir(full) if f.endswith(".md") and f != "riwayat-pembina.md"]
         if not mds:
             continue
         md_name = mds[0]
@@ -110,7 +110,39 @@ class MusyawarahQueueManager:
             "step_count": step_count,
             "queue_position": queue_pos,
             "source": "session",
+            "job_type": job.get("job_type", "musyawarah"),
         }
+
+    def enqueue_pembina_update(self, folder: str, topic: str, instruction: str):
+        clean_folder = (folder or "").strip()
+        clean_inst = (instruction or "").strip()
+        clean_topic = (topic or "").strip() or clean_folder
+        with self._lock:
+            self._counter += 1
+            jid = f"update-{self._counter:03d}"
+            job = {
+                "id": jid,
+                "topic": f"[Update] {clean_topic}",
+                "raw_topic": clean_topic,
+                "ar_query": "",
+                "job_type": "pembina_update",
+                "instruction": clean_inst,
+                "status": "queued",
+                "stage": "Menunggu antrian update...",
+                "created_at": datetime.now().strftime("%H:%M:%S"),
+                "started_at": None,
+                "finished_at": None,
+                "folder": clean_folder,
+                "error": "",
+                "events": [],
+                "subscribers": [],
+                "cancelled": False,
+            }
+            self._jobs[jid] = job
+            self._order.append(jid)
+            self._fifo.put(jid)
+            pos = self._queue_position_locked(jid)
+            return self._summarize(job, pos)
 
     def enqueue(self, topic: str, ar_query: str = ""):
         clean_topic = (topic or "").strip() or "Hukum Rokok"
@@ -256,20 +288,35 @@ class MusyawarahQueueManager:
                         continue
                     job["status"] = "running"
                     job["started_at"] = datetime.now().strftime("%H:%M:%S")
-                    job["stage"] = "1. Memulai Sidang..."
+                    job_type = job.get("job_type", "musyawarah")
+                    job["stage"] = "Update Pembina..." if job_type == "pembina_update" else "1. Memulai Sidang..."
                     self._active_job_id = job_id
                     topic = job["topic"]
                     ar_query = job["ar_query"]
+                    folder = job.get("folder", "")
+                    instruction = job.get("instruction", "")
+                    raw_topic = job.get("raw_topic", topic)
 
-                self._emit_to_job(job_id, {
-                    "type": "thinking",
-                    "agentId": "pimpinan",
-                    "stage": "1. Memulai Sidang...",
-                    "bubble": f"Memulai sidang musyawarah untuk topik \"{topic}\"...",
-                })
+                if job_type == "pembina_update":
+                    self._emit_to_job(job_id, {
+                        "type": "thinking",
+                        "agentId": "pembina",
+                        "stage": "Arahan & Tinjauan Pembina",
+                        "bubble": f"Menerima arahan Pembina untuk \"{raw_topic}\"...",
+                    })
+                else:
+                    self._emit_to_job(job_id, {
+                        "type": "thinking",
+                        "agentId": "pimpinan",
+                        "stage": "1. Memulai Sidang...",
+                        "bubble": f"Memulai sidang musyawarah untuk topik \"{topic}\"...",
+                    })
 
                 try:
-                    stream_agy_musyawarah(topic, ar_query, lambda obj: self._emit_to_job(job_id, obj))
+                    if job_type == "pembina_update":
+                        stream_pembina_followup(folder, raw_topic, instruction, lambda obj: self._emit_to_job(job_id, obj))
+                    else:
+                        stream_agy_musyawarah(topic, ar_query, lambda obj: self._emit_to_job(job_id, obj))
                     with self._lock:
                         if job_id in self._jobs:
                             self._jobs[job_id]["status"] = "done"
@@ -904,6 +951,89 @@ def stream_agy_musyawarah(topic: str, explicit_ar: str, emit):
     emit({"type": "done", "topic": topic, "ar_query": ar_query, "folder": folder_name})
 
 
+def stream_pembina_followup(folder: str, topic: str, instruction: str, emit):
+    """Menjalankan tindak lanjut/update pasca-sidang berdasarkan arahan Pembina tanpa menyebut Pembina di artikel final."""
+    hasil_root = os.path.join(WORKSPACE_ROOT, "hasil")
+    folder_path = os.path.join(hasil_root, folder)
+    if not os.path.isdir(folder_path):
+        raise FileNotFoundError(f"Folder hasil tidak ditemukan: {folder}")
+
+    mds = [f for f in os.listdir(folder_path) if f.endswith(".md") and f != "riwayat-pembina.md"]
+    if not mds:
+        raise FileNotFoundError(f"File artikel .md tidak ditemukan di hasil/{folder}")
+
+    md_filename = mds[0]
+    md_path = os.path.join(folder_path, md_filename)
+    with open(md_path, "r", encoding="utf-8", errors="ignore") as f:
+        existing_md = f.read()
+
+    emit({
+        "type": "result",
+        "step": {
+            "stage": "Arahan & Tinjauan Pembina",
+            "agentId": "pembina",
+            "bubble": instruction[:160],
+            "detail": instruction,
+            "citation": f"hasil/{folder}/{md_filename}",
+        },
+    })
+
+    emit({
+        "type": "thinking",
+        "agentId": "pimpinan_metodologi",
+        "stage": "Tindak Lanjut Dewan Metodologi",
+        "bubble": "Menelaah arahan Pembina & merumuskan jawaban serta penyempurnaan materi...",
+    })
+    pm_res = run_agy_agent(
+        "pimpinan_metodologi",
+        "Tindak Lanjut Dewan Metodologi",
+        (
+            f"Anda adalah Pimpinan Ahli Metodologi. Pembahasan untuk topik \"{topic}\" telah menghasilkan artikel di `hasil/{folder}/{md_filename}`.\n"
+            f"Pembina menyampaikan catatan/pertanyaan/permintaan tambahan berikut:\n\"{instruction}\"\n\n"
+            f"Tugas Anda:\n"
+            f"1. Jawab pertanyaan atau jelaskan hal yang kurang jelas secara ilmiah, objektif, dan berdasar dalil/referensi.\n"
+            f"2. Susun arahan materi penyempurnaan yang perlu diintegrasikan ke dalam artikel jurnal (tanpa pernah menyebut kata 'Pembina', 'arahan pembina', atau 'revisi').\n\n"
+            f"Cuplikan artikel saat ini:\n{existing_md[:12000]}"
+        ),
+    )
+    emit({"type": "result", "step": pm_res})
+
+    emit({
+        "type": "thinking",
+        "agentId": "notulis",
+        "stage": "Pembaruan Artikel Jurnal",
+        "bubble": f"Memperbarui artikel hasil/{folder}/{md_filename} & merender ulang PDF...",
+    })
+    notulis_res = run_agy_agent(
+        "notulis",
+        "Pembaruan Artikel Jurnal",
+        (
+            f"Perbarui artikel jurnal yang sudah ada di `hasil/{folder}/{md_filename}` untuk topik \"{topic}\" berdasarkan hasil telaah tindak lanjut berikut.\n"
+            f"ATURAN WAJIB:\n"
+            f"1. Integrasikan tambahan, klarifikasi, atau jawaban atas permintaan berikut secara alami ke dalam struktur IMRaD yang ada.\n"
+            f"2. DILARANG KERAS menyebut kata 'Pembina', 'arahan pembina', 'permintaan pengguna', 'revisi', atau proses internal apa pun di dalam karya tulis final.\n"
+            f"3. Tetap patuhi penuh `metodologi/hasil/format-final.md` (IMRaD, APA 7th Edition, tanpa em-dash, Unicode `ʿ`/`ʾ`).\n"
+            f"4. Simpan pembaruan PERSIS ke `hasil/{folder}/{md_filename}` (dan perbarui `hasil/readmi.md` bila kesimpulan tarjih berubah).\n\n"
+            f"Catatan/Permintaan yang harus diakomodasi:\n{instruction}\n\n"
+            f"Rumusan Ilmiah Pimpinan Metodologi:\n{pm_res['detail']}"
+        ),
+        allow_write=True,
+    )
+    emit({"type": "result", "step": notulis_res})
+
+    pdf_name = md_filename[:-3] + ".pdf"
+    pdf_path = os.path.join(folder_path, pdf_name)
+    if os.path.exists(md_path):
+        pdf_journal.markdown_to_journal_pdf(md_path, pdf_path)
+
+    log_path = os.path.join(folder_path, "riwayat-pembina.md")
+    ts = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
+    with open(log_path, "a", encoding="utf-8") as lf:
+        lf.write(f"## [{ts}]\n- **Arahan:** {instruction}\n- **Ringkasan Tindak Lanjut:** {pm_res['bubble']}\n\n")
+
+    emit({"type": "done", "topic": topic, "ar_query": "", "folder": folder})
+
+
 class AuditoriumHandler(SimpleHTTPRequestHandler):
     def __init__(self, *args, **kwargs):
         super().__init__(*args, directory=BASE_DIR, **kwargs)
@@ -929,7 +1059,7 @@ class AuditoriumHandler(SimpleHTTPRequestHandler):
                 for entry in sorted(os.listdir(hasil_root), reverse=True):
                     full = os.path.join(hasil_root, entry)
                     if os.path.isdir(full):
-                        mds = [f for f in os.listdir(full) if f.endswith(".md")]
+                        mds = [f for f in os.listdir(full) if f.endswith(".md") and f != "riwayat-pembina.md"]
                         if mds:
                             items.append({"folder": entry, "md": mds[0]})
             self._send_json(items)
@@ -943,7 +1073,7 @@ class AuditoriumHandler(SimpleHTTPRequestHandler):
                 self.send_error(404, "Folder hasil tidak valid.")
                 return
             target_dir = os.path.join(hasil_root, folder)
-            mds = [f for f in os.listdir(target_dir) if f.endswith(".md")] if os.path.isdir(target_dir) else []
+            mds = [f for f in os.listdir(target_dir) if f.endswith(".md") and f != "riwayat-pembina.md"] if os.path.isdir(target_dir) else []
             if not mds:
                 self.send_error(404, "File karya tulis .md tidak ditemukan di folder hasil.")
                 return
@@ -975,7 +1105,7 @@ class AuditoriumHandler(SimpleHTTPRequestHandler):
                 return
 
             target_dir = os.path.join(hasil_root, folder)
-            mds = [f for f in os.listdir(target_dir) if f.endswith(".md")] if os.path.isdir(target_dir) else []
+            mds = [f for f in os.listdir(target_dir) if f.endswith(".md") and f != "riwayat-pembina.md"] if os.path.isdir(target_dir) else []
             if not mds:
                 self.send_error(404, "File karya tulis .md tidak ditemukan di folder hasil.")
                 return
@@ -1087,6 +1217,28 @@ class AuditoriumHandler(SimpleHTTPRequestHandler):
             cancelled = QUEUE_MANAGER.cancel(job_id)
             self._send_json({
                 "cancelled": cancelled,
+                "queue": QUEUE_MANAGER.get_snapshot(),
+            })
+            return
+
+        if parsed.path == "/api/pembina-update":
+            payload = self._read_json_body()
+            folder = str(payload.get("folder", "")).strip()
+            topic = str(payload.get("topic", "")).strip()
+            instruction = str(payload.get("instruction", "")).strip()
+            if not folder or "/" in folder or "\\" in folder or ".." in folder:
+                self._send_json({"error": "Folder pembahasan tidak valid."}, status=400)
+                return
+            if not instruction:
+                self._send_json({"error": "Arahan atau pertanyaan Pembina tidak boleh kosong."}, status=400)
+                return
+            target_dir = os.path.join(WORKSPACE_ROOT, "hasil", folder)
+            if not os.path.isdir(target_dir):
+                self._send_json({"error": "Folder pembahasan tidak ditemukan."}, status=404)
+                return
+            job_summary = QUEUE_MANAGER.enqueue_pembina_update(folder, topic, instruction)
+            self._send_json({
+                "job": job_summary,
                 "queue": QUEUE_MANAGER.get_snapshot(),
             })
             return

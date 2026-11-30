@@ -275,6 +275,30 @@
       }
       .speech-bubble { max-width: 190px; font-size: 10.5px; padding: 7px 9px; }
     }
+
+    /* Modal Arahan Pembina */
+    .modal-backdrop {
+      display: none; position: fixed; inset: 0; z-index: 50;
+      background: rgba(10, 7, 5, 0.72); backdrop-filter: blur(5px);
+      align-items: center; justify-content: center; padding: 14px;
+    }
+    .modal-backdrop.open { display: flex; }
+    .modal-card {
+      width: 100%; max-width: 480px;
+      background: #1d150f; border: 1px solid rgba(212, 175, 55, 0.55);
+      border-radius: 14px; padding: 16px;
+      box-shadow: 0 18px 42px rgba(0,0,0,0.75);
+    }
+    .modal-card h3 { font-size: 15px; color: #fef3c7; margin-bottom: 4px; }
+    .modal-sub { font-size: 11.5px; color: #cbbba6; margin-bottom: 10px; line-height: 1.4; }
+    .modal-card textarea {
+      width: 100%; min-height: 110px; resize: vertical;
+      background: #271d15; border: 1px solid #574230; color: #fef3c7;
+      border-radius: 9px; padding: 10px 12px; font-size: 13px;
+      font-family: inherit; outline: none; margin-bottom: 10px;
+    }
+    .modal-card textarea:focus { border-color: #d4af37; }
+    .modal-actions { display: flex; justify-content: flex-end; gap: 8px; }
   </style>
   <script type="importmap">
     {
@@ -369,6 +393,19 @@
       <button class="secondary" id="btn-next">▶</button>
       <button class="secondary" id="btn-reset">Reset Kamera</button>
       <button id="btn-pdf" title="Unduh Karya Tulis Akhir dalam format PDF Artikel Jurnal">📄 PDF Jurnal</button>
+    </div>
+  </div>
+
+  <div class="modal-backdrop" id="pembina-modal">
+    <div class="modal-card">
+      <h3>Arahan Pembina (Update Pembahasan)</h3>
+      <div class="modal-sub" id="pembina-modal-topic">Topik: -</div>
+      <textarea id="pembina-input" placeholder="Tulis pertanyaan, koreksi, atau tambahan materi yang ingin diperbarui pada pembahasan ini..."></textarea>
+      <div class="modal-sub" style="margin-bottom:12px;">Catatan Pembina tidak akan dicantumkan di karya tulis final.</div>
+      <div class="modal-actions">
+        <button class="secondary" id="btn-pembina-cancel">Batal</button>
+        <button class="emerald" id="btn-pembina-submit">Kirim Update</button>
+      </div>
     </div>
   </div>
 
@@ -678,6 +715,7 @@
 
     const AGENTS = [
       // Podium (Gold)
+      { id: 'pembina', name: 'Pembina', role: 'Dewan Pengawas', color: 0xfef3c7, robe: 0x3f2e21, pos: [0.15, 0.55, -6.55], rotY: 0 },
       { id: 'pimpinan', name: 'Pimpinan Musyawarah', role: 'Koordinator Sidang', color: 0xd4af37, robe: 0x78350f, pos: [-1.15, 0.55, -5.45], rotY: 0 },
       { id: 'notulis', name: 'Notulis Sidang', role: 'Penyusun Risalah', color: 0xf59e0b, robe: 0x451a03, pos: [1.45, 0.55, -5.45], rotY: 0 },
       // Sayap Kiri — Dalil, Fatwa Kontemporer & Pengukuran (Sky Blue / Cyan / Amber — simetris 4 kursi dengan Sayap Kanan)
@@ -1052,6 +1090,9 @@
         completedList.innerHTML = completed.map((item) => {
           const isErr = item.status === 'error';
           const badge = isErr ? '<span class="badge-err">GAGAL</span>' : '<span class="badge-done">SELESAI</span>';
+          const pembinaBtn = item.folder
+            ? `<button class="btn-mini" data-pembina-folder="${escapeHtml(item.folder)}" data-pembina-topic="${escapeHtml(item.topic)}" title="Arahan / Update Pembina">✏️ Pembina</button>`
+            : '';
           const pdfBtn = item.folder ? `<button class="btn-mini emerald" data-pdf-folder="${escapeHtml(item.folder)}" title="Unduh PDF Jurnal">PDF</button>` : '';
           const mdBtn = item.folder ? `<button class="btn-mini" data-md-folder="${escapeHtml(item.folder)}" title="Unduh Markdown (.md)">MD</button>` : '';
           const replayBtn = item.source === 'session' && !isErr
@@ -1064,7 +1105,7 @@
             <div class="queue-item">
               <div class="queue-item-top">
                 <div class="queue-item-title">${escapeHtml(item.topic)}</div>
-                <div class="queue-actions">${badge}${replayBtn}${mdBtn}${pdfBtn}</div>
+                <div class="queue-actions">${badge}${replayBtn}${pembinaBtn}${mdBtn}${pdfBtn}</div>
               </div>
               <div class="queue-item-meta">${metaText}</div>
             </div>
@@ -1147,6 +1188,72 @@
       const mdFolder = e.target.getAttribute('data-md-folder');
       if (mdFolder) {
         window.location.href = `/api/download-md?folder=${encodeURIComponent(mdFolder)}`;
+        return;
+      }
+      const pembinaFolder = e.target.getAttribute('data-pembina-folder');
+      if (pembinaFolder) {
+        const pTopic = e.target.getAttribute('data-pembina-topic') || pembinaFolder;
+        openPembinaModal(pembinaFolder, pTopic);
+      }
+    });
+
+    let pembinaTarget = null;
+    const pembinaModal = document.getElementById('pembina-modal');
+    const pembinaInput = document.getElementById('pembina-input');
+
+    function openPembinaModal(folder, topic) {
+      pembinaTarget = { folder, topic };
+      document.getElementById('pembina-modal-topic').textContent = `Topik: ${topic}`;
+      pembinaInput.value = '';
+      pembinaModal.classList.add('open');
+      setTimeout(() => pembinaInput.focus(), 50);
+    }
+
+    function closePembinaModal() {
+      pembinaModal.classList.remove('open');
+      pembinaTarget = null;
+    }
+
+    document.getElementById('btn-pembina-cancel').addEventListener('click', closePembinaModal);
+    pembinaModal.addEventListener('click', (e) => { if (e.target === pembinaModal) closePembinaModal(); });
+
+    document.getElementById('btn-pembina-submit').addEventListener('click', async () => {
+      if (!pembinaTarget) return;
+      const instruction = pembinaInput.value.trim();
+      if (!instruction) {
+        pembinaInput.focus();
+        alert('Silakan tulis arahan atau pertanyaan Pembina terlebih dahulu.');
+        return;
+      }
+      const btn = document.getElementById('btn-pembina-submit');
+      btn.disabled = true;
+      btn.textContent = 'Mengirim...';
+      try {
+        const res = await fetch('/api/pembina-update', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            folder: pembinaTarget.folder,
+            topic: pembinaTarget.topic,
+            instruction,
+          }),
+        });
+        const data = await res.json();
+        if (!res.ok) {
+          alert(data.error || 'Gagal mengirim arahan Pembina.');
+          return;
+        }
+        closePembinaModal();
+        if (data.queue) renderQueueSnapshot(data.queue);
+        const job = data.job;
+        if (job && (job.status === 'running' || (!activeEventSource && !data.queue?.active))) {
+          connectToJobStream(job);
+        }
+      } catch (err) {
+        alert('Gagal terhubung ke server: ' + err.message);
+      } finally {
+        btn.disabled = false;
+        btn.textContent = 'Kirim Update';
       }
     });
 
