@@ -8,6 +8,7 @@ import argparse
 import json
 import os
 import re
+import subprocess
 import urllib.parse
 import urllib.request
 
@@ -64,6 +65,33 @@ def try_download_pdf(url: str, dest_path: str) -> bool:
         return False
 
 
+def reconstruct_abstract(inv_idx) -> str:
+    if not isinstance(inv_idx, dict) or not inv_idx:
+        return ""
+    pos_map = {}
+    for word, positions in inv_idx.items():
+        for p in positions:
+            pos_map[p] = word
+    return " ".join(pos_map[k] for k in sorted(pos_map))[:900]
+
+
+def extract_pdf_excerpt(pdf_path: str, fallback_abstract: str = "", max_chars: int = 1200) -> str:
+    """Ekstrak abstrak & cuplikan teks nyata dari 3 halaman pertama PDF (via pdftotext)."""
+    try:
+        proc = subprocess.run(
+            ["pdftotext", "-f", "1", "-l", "3", pdf_path, "-"],
+            capture_output=True,
+            text=True,
+            timeout=15,
+        )
+        txt = re.sub(r"\s+", " ", (proc.stdout or "")).strip()
+        if len(txt) >= 120:
+            return txt[:max_chars]
+    except Exception:
+        pass
+    return (fallback_abstract or "")[:max_chars]
+
+
 def fetch_openalex_journals(query: str, country_code: str = "", per_page: int = 25):
     candidates = []
     try:
@@ -113,6 +141,7 @@ def fetch_openalex_journals(query: str, country_code: str = "", per_page: int = 
                     "journal": src.get("display_name") or "Peer-Reviewed Journal",
                     "issn": src.get("issn_l") or "",
                     "url": w.get("doi") or w.get("id") or pdf_urls[0],
+                    "abstract": reconstruct_abstract(w.get("abstract_inverted_index")),
                     "pdf_urls": pdf_urls,
                 }
             )
@@ -163,6 +192,7 @@ def search_and_download_journals(query: str, dest_dir: str, domain: str = "gener
 
             if ok:
                 size_kb = os.path.getsize(dest_path) / 1024
+                excerpt = extract_pdf_excerpt(dest_path, cand.get("abstract", ""))
                 downloaded.append(
                     {
                         "tier": cand["tier"],
@@ -175,6 +205,7 @@ def search_and_download_journals(query: str, dest_dir: str, domain: str = "gener
                         "local_file": fname,
                         "local_path": dest_path,
                         "size_kb": round(size_kb, 1),
+                        "excerpt": excerpt,
                     }
                 )
 

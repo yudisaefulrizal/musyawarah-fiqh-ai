@@ -31,6 +31,8 @@ import cari_jurnal  # noqa: E402
 import pdf_journal  # noqa: E402
 
 HARAKAT_RE = re.compile(r"[\u064B-\u065F\u0670\u0640]")
+ACTIVE_TOPICS = set()
+ACTIVE_TOPICS_LOCK = threading.Lock()
 
 EXPERT_DOMAINS = {
     "medis": ("Medis & Kesehatan", "medis", "medis", "medical clinical health"),
@@ -128,41 +130,54 @@ def read_skill(agent_id: str) -> str:
     return f"Anda adalah {folder}."
 
 
-def search_category_db(category: str, ar_query: str, limit: int = 3):
+def search_category_db(category: str, ar_query: str, limit: int = 4):
     db_path = os.path.join(KITAB_ROOT, category, "_indeks", "kitab.db")
     if not os.path.exists(db_path):
         return []
-    norm_q = normalize_ar(ar_query).strip()
-    tokens = [f'"{t}"' for t in norm_q.split() if t]
-    if not tokens:
+    raw_terms = [q.strip() for q in re.split(r"[,،;|\n]+", ar_query or "") if q.strip()]
+    if not raw_terms:
         return []
-    fts_query = " AND ".join(tokens)
+    results = []
+    seen = set()
     try:
         conn = sqlite3.connect(db_path)
-        rows = conn.execute(
-            """
-            SELECT kitab, file, start_line, page_info, text_orig
-            FROM pages_fts
-            WHERE text_norm MATCH ?
-            LIMIT ?
-            """,
-            (fts_query, limit),
-        ).fetchall()
+        for term in raw_terms[:4]:
+            norm_q = normalize_ar(term).strip()
+            tokens = [f'"{t}"' for t in norm_q.split() if t]
+            if not tokens:
+                continue
+            fts_query = " AND ".join(tokens)
+            rows = conn.execute(
+                """
+                SELECT kitab, file, start_line, page_info, text_orig
+                FROM pages_fts
+                WHERE text_norm MATCH ?
+                LIMIT ?
+                """,
+                (fts_query, max(2, limit)),
+            ).fetchall()
+            for kitab, file_rel, line_no, page_info, text_orig in rows:
+                key = (kitab, file_rel, line_no)
+                if key in seen:
+                    continue
+                seen.add(key)
+                clean_name = kitab.replace("_md", "")
+                excerpt = re.sub(r"\s+", " ", text_orig).strip()
+                if len(excerpt) > 420:
+                    excerpt = excerpt[:420] + " ..."
+                results.append(
+                    {
+                        "kitab": clean_name,
+                        "file": f"{category}/{file_rel}:{line_no}",
+                        "page": page_info or "-",
+                        "excerpt": excerpt,
+                    }
+                )
+                if len(results) >= limit:
+                    break
+            if len(results) >= limit:
+                break
         conn.close()
-        results = []
-        for kitab, file_rel, line_no, page_info, text_orig in rows:
-            clean_name = kitab.replace("_md", "")
-            excerpt = re.sub(r"\s+", " ", text_orig).strip()
-            if len(excerpt) > 420:
-                excerpt = excerpt[:420] + " ..."
-            results.append(
-                {
-                    "kitab": clean_name,
-                    "file": f"{category}/{file_rel}:{line_no}",
-                    "page": page_info or "-",
-                    "excerpt": excerpt,
-                }
-            )
         return results
     except Exception:
         return []
@@ -210,7 +225,7 @@ def run_agy_agent(agent_id: str, stage: str, prompt_body: str, extra_format: str
     except Exception as exc:
         out = f"BUBBLE: Gagal menjalankan agy ({exc})\nDETAIL: {exc}\nCITATION: Error"
 
-    parsed = {"BUBBLE": "", "DETAIL": "", "CITATION": "", "AHLI": "", "QUERY_EN": "", "FOLLOWUP_AHLI": "", "FOLLOWUP_Q": ""}
+    parsed = {"BUBBLE": "", "DETAIL": "", "CITATION": "", "AHLI": "", "QUERY_EN": "", "QUERY_AR": "", "FOLLOWUP_AHLI": "", "FOLLOWUP_Q": ""}
     for line in out.splitlines():
         s = line.strip()
         for key in parsed:
@@ -230,6 +245,7 @@ def run_agy_agent(agent_id: str, stage: str, prompt_body: str, extra_format: str
         "citation": citation,
         "ahli_raw": parsed["AHLI"],
         "query_en": parsed["QUERY_EN"],
+        "query_ar": parsed["QUERY_AR"],
         "followup_ahli": parsed["FOLLOWUP_AHLI"],
         "followup_q": parsed["FOLLOWUP_Q"],
     }
@@ -280,10 +296,13 @@ def stream_agy_musyawarah(topic: str, explicit_ar: str, emit):
         extra_format=(
             "AHLI: <kode bidang dipisah koma, misal: medis, statistik, ekonomi — atau none>\n"
             "QUERY_EN: <kata kunci pencarian jurnal ilmiah bahasa Inggris 2-4 kata, misal: tobacco smoking health>\n"
+            "QUERY_AR: <2-3 istilah fiqh bahasa Arab dipisah koma untuk pencarian 35 kitab klasik, misal: الصرف, بيع الذهب, الوديعة>\n"
         ),
     )
     emit({"type": "result", "step": pimp_res})
 
+    if not explicit_ar.strip() and pimp_res.get("query_ar") and re.search(r"[\u0600-\u06FF]", pimp_res["query_ar"]):
+        ar_query = pimp_res["query_ar"].strip()
     appointed_codes = parse_appointed_experts(pimp_res.get("ahli_raw", ""))
     query_en = pimp_res.get("query_en") or topic
 
@@ -329,8 +348,8 @@ def stream_agy_musyawarah(topic: str, explicit_ar: str, emit):
                 journals.extend(more)
 
             if journals:
-                j_ctx = "\n".join(
-                    f"- [{j['tier']} | ISSN {j['issn']} | File lokal: referensi-jurnal/{j['local_file']} ({j['size_kb']} KB)] {j['authors']} ({j['year']}). {j['title']} {j['journal']}. {j['url']}"
+                j_ctx = "\n\n".join(
+                    f"- [{j['tier']} | ISSN {j['issn']} | File lokal: referensi-jurnal/{j['local_file']} ({j['size_kb']} KB)] {j['authors']} ({j['year']}). {j['title']} {j['journal']}. {j['url']}\n  Cuplikan isi PDF: {j.get('excerpt') or '(tidak ada cuplikan teks)'}"
                     for j in journals
                 )
             else:
@@ -513,11 +532,11 @@ def stream_agy_musyawarah(topic: str, explicit_ar: str, emit):
                 prefix=f"{code}_r2",
             )
             if extra_j:
-                extra_txt = "\n".join(
-                    f"- [{j['tier']} | ISSN {j['issn']} | File lokal: referensi-jurnal/{j['local_file']} ({j['size_kb']} KB)] {j['authors']} ({j['year']}). {j['title']} {j['journal']}. {j['url']}"
+                extra_txt = "\n\n".join(
+                    f"- [{j['tier']} | ISSN {j['issn']} | File lokal: referensi-jurnal/{j['local_file']} ({j['size_kb']} KB)] {j['authors']} ({j['year']}). {j['title']} {j['journal']}. {j['url']}\n  Cuplikan isi PDF: {j.get('excerpt') or '(tidak ada cuplikan teks)'}"
                     for j in extra_j
                 )
-                j_ctx = (j_ctx + "\n" + extra_txt).strip()
+                j_ctx = (j_ctx + "\n\n" + extra_txt).strip()
 
             res_r2 = run_agy_agent(
                 lead_id,
@@ -733,6 +752,19 @@ class AuditoriumHandler(SimpleHTTPRequestHandler):
             topic = (qs.get("topic", ["Hukum Rokok"])[0] or "Hukum Rokok").strip()
             ar_q = (qs.get("ar_query", [""])[0] or "").strip()
 
+            topic_key = topic.lower()
+            with ACTIVE_TOPICS_LOCK:
+                if topic_key in ACTIVE_TOPICS:
+                    self.send_response(200)
+                    self.send_header("Content-Type", "text/event-stream; charset=utf-8")
+                    self.send_header("Cache-Control", "no-cache")
+                    self.end_headers()
+                    msg = {"type": "done", "topic": topic, "ar_query": ar_q, "note": "Sidang topik ini sedang berjalan."}
+                    self.wfile.write(f"data: {json.dumps(msg, ensure_ascii=False)}\n\n".encode("utf-8"))
+                    self.wfile.flush()
+                    return
+                ACTIVE_TOPICS.add(topic_key)
+
             self.send_response(200)
             self.send_header("Content-Type", "text/event-stream; charset=utf-8")
             self.send_header("Cache-Control", "no-cache")
@@ -744,7 +776,14 @@ class AuditoriumHandler(SimpleHTTPRequestHandler):
             def emit(obj):
                 ev_queue.put(obj)
 
-            worker = threading.Thread(target=stream_agy_musyawarah, args=(topic, ar_q, emit), daemon=True)
+            def guarded_worker():
+                try:
+                    stream_agy_musyawarah(topic, ar_q, emit)
+                finally:
+                    with ACTIVE_TOPICS_LOCK:
+                        ACTIVE_TOPICS.discard(topic_key)
+
+            worker = threading.Thread(target=guarded_worker, daemon=True)
             worker.start()
 
             try:

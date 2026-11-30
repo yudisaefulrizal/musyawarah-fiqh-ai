@@ -170,11 +170,45 @@ def search_ddg_fatwa(query: str, max_results: int = 8):
     return found
 
 
+def search_direct_official_sites(query_id: str, query_en: str, max_results: int = 6):
+    """Fallback langsung ke endpoint pencarian situs resmi MUI & IIFA bila DuckDuckGo dibatasi."""
+    found = []
+    seen = set()
+    targets = [
+        ("https://iifa-aifi.org/en/?s=" + urllib.parse.quote(query_en or query_id), "iifa-aifi.org", "International Islamic Fiqh Academy (IIFA–OKI)"),
+        ("https://mui.or.id/?s=" + urllib.parse.quote(query_id), "mui.or.id", "Majelis Ulama Indonesia (MUI)"),
+    ]
+    for search_url, dom, label in targets:
+        try:
+            req = urllib.request.Request(search_url, headers={"User-Agent": UA})
+            body = urllib.request.urlopen(req, context=SSL_CTX, timeout=15).read().decode("utf-8", "ignore")
+            links = re.findall(r'<a[^>]+href="(https?://[^"]*' + re.escape(dom) + r'[^"]*)"[^>]*>(.*?)</a>', body, re.S | re.I)
+            for href, raw_t in links:
+                if href in seen or any(skip in href.lower() for skip in ("/wp-", "/tag/", "/category/", "/page/", "#", "?s=")):
+                    continue
+                title = re.sub(r"<[^>]+>", "", html_lib.unescape(raw_t)).strip()
+                if len(title) < 12:
+                    continue
+                seen.add(href)
+                found.append({"lembaga": label, "judul": title[:140], "url": href})
+                if len(found) >= max_results:
+                    return found
+        except Exception:
+            continue
+    return found
+
+
 def search_and_archive_fatwas(topic_id: str, query_en: str, dest_dir: str):
     """Cari fatwa lokal + web resmi, unduh PDF bila ada, dan tulis referensi-link-fatwa.md."""
     os.makedirs(dest_dir, exist_ok=True)
     iifa_hits = search_local_iifa(query_en or topic_id, max_hits=5)
     web_hits = search_ddg_fatwa(topic_id, max_results=8)
+    if len(web_hits) < 3:
+        seen_u = {w["url"] for w in web_hits}
+        for item in search_direct_official_sites(topic_id, query_en, max_results=6):
+            if item["url"] not in seen_u:
+                web_hits.append(item)
+                seen_u.add(item["url"])
 
     downloaded_pdfs = []
     verified_links = []
