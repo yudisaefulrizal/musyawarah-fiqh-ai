@@ -145,7 +145,7 @@ class MusyawarahQueueManager:
                 "job_type": "pembina_update",
                 "instruction": clean_inst,
                 "status": "queued",
-                "stage": "Menunggu antrian update...",
+                "stage": "Menunggu antrian masukan...",
                 "created_at": datetime.now().strftime("%H:%M:%S"),
                 "started_at": None,
                 "finished_at": None,
@@ -306,7 +306,7 @@ class MusyawarahQueueManager:
                     job["status"] = "running"
                     job["started_at"] = datetime.now().strftime("%H:%M:%S")
                     job_type = job.get("job_type", "musyawarah")
-                    job["stage"] = "Update Pembina..." if job_type == "pembina_update" else "1. Memulai Sidang..."
+                    job["stage"] = "Memproses Masukan..." if job_type == "pembina_update" else "1. Memulai Sidang..."
                     self._active_job_id = job_id
                     topic = job["topic"]
                     ar_query = job["ar_query"]
@@ -318,8 +318,8 @@ class MusyawarahQueueManager:
                     self._emit_to_job(job_id, {
                         "type": "thinking",
                         "agentId": "pembina",
-                        "stage": "Arahan & Tinjauan Pembina",
-                        "bubble": f"Menerima arahan Pembina untuk \"{raw_topic}\"...",
+                        "stage": "Tinjauan Masukan",
+                        "bubble": f"Menerima masukan untuk \"{raw_topic}\"...",
                     })
                 else:
                     self._emit_to_job(job_id, {
@@ -978,7 +978,7 @@ def stream_agy_musyawarah(topic: str, explicit_ar: str, emit):
 
 
 def stream_pembina_followup(folder: str, topic: str, instruction: str, emit):
-    """Menjalankan tindak lanjut/update pasca-sidang berdasarkan arahan Pembina tanpa menyebut Pembina di artikel final."""
+    """Menjalankan tindak lanjut/update pasca-sidang berdasarkan masukan pengguna langsung pada file asli tanpa duplikasi file."""
     hasil_root = os.path.join(WORKSPACE_ROOT, "hasil")
     folder_path = os.path.join(hasil_root, folder)
     if not os.path.isdir(folder_path):
@@ -993,10 +993,19 @@ def stream_pembina_followup(folder: str, topic: str, instruction: str, emit):
     with open(md_path, "r", encoding="utf-8", errors="ignore") as f:
         existing_md = f.read()
 
+    fatwa_ref_path = os.path.join(folder_path, "referensi-fatwa", "referensi-link-fatwa.md")
+    fatwa_ref_ctx = ""
+    if os.path.exists(fatwa_ref_path):
+        try:
+            with open(fatwa_ref_path, "r", encoding="utf-8", errors="ignore") as ff:
+                fatwa_ref_ctx = f"\n\nReferensi fatwa yang tersimpan (`referensi-fatwa/referensi-link-fatwa.md`):\n{ff.read()[:4000]}"
+        except Exception:
+            pass
+
     emit({
         "type": "result",
         "step": {
-            "stage": "Arahan & Tinjauan Pembina",
+            "stage": "Tinjauan Masukan",
             "agentId": "pembina",
             "bubble": instruction[:160],
             "detail": instruction,
@@ -1008,18 +1017,18 @@ def stream_pembina_followup(folder: str, topic: str, instruction: str, emit):
         "type": "thinking",
         "agentId": "pimpinan_metodologi",
         "stage": "Tindak Lanjut Dewan Metodologi",
-        "bubble": "Menelaah arahan Pembina & merumuskan jawaban serta penyempurnaan materi...",
+        "bubble": "Menelaah masukan & merumuskan jawaban serta penyempurnaan materi...",
     })
     pm_res = run_agy_agent(
         "pimpinan_metodologi",
         "Tindak Lanjut Dewan Metodologi",
         (
             f"Anda adalah Pimpinan Ahli Metodologi. Pembahasan untuk topik \"{topic}\" telah menghasilkan artikel di `hasil/{folder}/{md_filename}`.\n"
-            f"Pembina menyampaikan catatan/pertanyaan/permintaan tambahan berikut:\n\"{instruction}\"\n\n"
+            f"Terdapat masukan/pertanyaan/permintaan tambahan berikut:\n\"{instruction}\"\n\n"
             f"Tugas Anda:\n"
             f"1. Jawab pertanyaan atau jelaskan hal yang kurang jelas secara ilmiah, objektif, dan berdasar dalil/referensi.\n"
-            f"2. Susun arahan materi penyempurnaan yang perlu diintegrasikan ke dalam artikel jurnal (tanpa pernah menyebut kata 'Pembina', 'arahan pembina', atau 'revisi').\n\n"
-            f"Cuplikan artikel saat ini:\n{existing_md[:12000]}"
+            f"2. Susun arahan materi penyempurnaan yang perlu diintegrasikan ke dalam artikel jurnal (tanpa pernah menyebut kata 'Pembina', 'Masukan', 'revisi', atau proses internal).\n\n"
+            f"Cuplikan artikel saat ini:\n{existing_md[:12000]}{fatwa_ref_ctx}"
         ),
     )
     emit({"type": "result", "step": pm_res})
@@ -1028,18 +1037,19 @@ def stream_pembina_followup(folder: str, topic: str, instruction: str, emit):
         "type": "thinking",
         "agentId": "notulis",
         "stage": "Pembaruan Artikel Jurnal",
-        "bubble": f"Memperbarui artikel hasil/{folder}/{md_filename} & merender ulang PDF...",
+        "bubble": f"Memperbarui artikel asli hasil/{folder}/{md_filename} & merender ulang PDF...",
     })
     notulis_res = run_agy_agent(
         "notulis",
         "Pembaruan Artikel Jurnal",
         (
-            f"Perbarui artikel jurnal yang sudah ada di `hasil/{folder}/{md_filename}` untuk topik \"{topic}\" berdasarkan hasil telaah tindak lanjut berikut.\n"
+            f"EDIT LANGSUNG file asli yang sudah ada di `hasil/{folder}/{md_filename}` untuk topik \"{topic}\" berdasarkan hasil telaah tindak lanjut berikut.\n"
             f"ATURAN WAJIB:\n"
-            f"1. Integrasikan tambahan, klarifikasi, atau jawaban atas permintaan berikut secara alami ke dalam struktur IMRaD yang ada.\n"
-            f"2. DILARANG KERAS menyebut kata 'Pembina', 'arahan pembina', 'permintaan pengguna', 'revisi', atau proses internal apa pun di dalam karya tulis final.\n"
-            f"3. Tetap patuhi penuh `metodologi/hasil/format-final.md` (IMRaD, APA 7th Edition, tanpa em-dash, Unicode `ʿ`/`ʾ`).\n"
-            f"4. Simpan pembaruan PERSIS ke `hasil/{folder}/{md_filename}` (dan perbarui `hasil/readmi.md` bila kesimpulan tarjih berubah).\n\n"
+            f"1. EDIT file asli `hasil/{folder}/{md_filename}` secara langsung. DILARANG membuat file `.md` baru, salinan, atau duplikasi file apa pun.\n"
+            f"2. Integrasikan tambahan, klarifikasi, atau jawaban atas permintaan berikut secara alami ke dalam struktur IMRaD yang ada.\n"
+            f"3. DILARANG KERAS menyebut kata 'Pembina', 'Masukan', 'arahan pembina', 'permintaan pengguna', 'revisi', atau proses internal apa pun di dalam karya tulis final.\n"
+            f"4. Tetap patuhi penuh `metodologi/hasil/format-final.md` (IMRaD, APA 7th Edition, tanpa em-dash, Unicode `ʿ`/`ʾ`).\n"
+            f"5. Perbarui `hasil/readmi.md` bila kesimpulan tarjih berubah.\n\n"
             f"Catatan/Permintaan yang harus diakomodasi:\n{instruction}\n\n"
             f"Rumusan Ilmiah Pimpinan Metodologi:\n{pm_res['detail']}"
         ),
@@ -1051,11 +1061,6 @@ def stream_pembina_followup(folder: str, topic: str, instruction: str, emit):
     pdf_path = os.path.join(folder_path, pdf_name)
     if os.path.exists(md_path):
         pdf_journal.markdown_to_journal_pdf(md_path, pdf_path)
-
-    log_path = os.path.join(folder_path, "riwayat-pembina.md")
-    ts = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
-    with open(log_path, "a", encoding="utf-8") as lf:
-        lf.write(f"## [{ts}]\n- **Arahan:** {instruction}\n- **Ringkasan Tindak Lanjut:** {pm_res['bubble']}\n\n")
 
     emit({"type": "done", "topic": topic, "ar_query": "", "folder": folder})
 
