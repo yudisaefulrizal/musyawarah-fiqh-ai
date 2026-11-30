@@ -598,14 +598,14 @@
     scene.add(octCove2);
 
     // Front Podium Platform (Walnut + Brass Trim)
-    const podiumStage = new THREE.Mesh(new THREE.BoxGeometry(8.4, 0.55, 3.6), darkWalnutMat);
-    podiumStage.position.set(0, 0.275, -5.8);
+    const podiumStage = new THREE.Mesh(new THREE.BoxGeometry(10.2, 0.55, 3.8), darkWalnutMat);
+    podiumStage.position.set(0, 0.275, -5.9);
     podiumStage.receiveShadow = true;
     podiumStage.castShadow = true;
     scene.add(podiumStage);
 
-    const podiumTrim = new THREE.Mesh(new THREE.BoxGeometry(8.5, 0.08, 3.7), brassMat);
-    podiumTrim.position.set(0, 0.55, -5.8);
+    const podiumTrim = new THREE.Mesh(new THREE.BoxGeometry(10.3, 0.08, 3.9), brassMat);
+    podiumTrim.position.set(0, 0.55, -5.9);
     scene.add(podiumTrim);
 
     // 5. Large Curved Screen (Majlis al-Fiqh / Musyawarah Fiqh)
@@ -708,8 +708,8 @@
     botBar.position.y = 1.22;
     scene.add(botBar);
 
-    // 6. 40+ Agent Stations (Walnut Desks + Emerald Leather Chairs + Scholars)
-    function expertArc(deg, R = 12.1, cz = -1.0) {
+    // 6. 46+ Agent Stations (Walnut Desks + Emerald Leather Chairs + Scholars, min spacing >= 2.06m)
+    function expertArc(deg, R = 14.8, cz = -1.0) {
       const rad = (deg * Math.PI) / 180;
       const x = Math.sin(rad) * R;
       const z = cz + Math.cos(rad) * R;
@@ -718,41 +718,41 @@
     }
 
     const AGENTS = [
-      // Podium (Gold)
-      { id: 'pembina', name: 'Peninjau', role: 'Tinjauan & Masukan', color: 0xfef3c7, robe: 0x3f2e21, pos: [0.15, 0.55, -6.55], rotY: 0 },
-      { id: 'pimpinan', name: 'Pimpinan Musyawarah', role: 'Koordinator Sidang', color: 0xd4af37, robe: 0x78350f, pos: [-1.15, 0.55, -5.45], rotY: 0 },
-      { id: 'notulis', name: 'Notulis Sidang', role: 'Penyusun Risalah', color: 0xf59e0b, robe: 0x451a03, pos: [1.45, 0.55, -5.45], rotY: 0 },
-      { id: 'asisten_peninjau', name: 'Asisten Peninjau', role: 'Peninjau Fundamental PDF', color: 0x38bdf8, robe: 0x1e293b, pos: [2.75, 0.55, -5.85], rotY: -0.2 },
-      // Sayap Kiri — Dalil, Fatwa Kontemporer & Pengukuran (Sky Blue / Cyan / Amber — simetris 4 kursi dengan Sayap Kanan)
-      { id: 'tafsir', name: 'Ketua Panel Tafsir', role: 'Sintesis 6 Kitab Tafsir', color: 0x38bdf8, robe: 0x0c4a6e, pos: [-6.0, 0, -2.2], rotY: 0.68 },
-      { id: 'hadits', name: 'Ketua Panel Hadits', role: 'Ahli Takhrij (7 Kitab)', color: 0x0ea5e9, robe: 0x075985, pos: [-7.5, 0, -0.5], rotY: 0.82 },
-      { id: 'fatwa_kontemporer', name: 'Ahli Fatwa Kontemporer', role: 'Penelusur Fatwa & Arsip Link', color: 0x22d3ee, robe: 0x164e63, pos: [-6.1, 0, 1.2], rotY: 0.96 },
-      { id: 'pengukuran', name: 'Ahli Pengukuran', role: 'Logika Ukur & Ambang Batas', color: 0xfbbf24, robe: 0x713f12, pos: [-7.8, 0, 2.5], rotY: 1.1 },
+      // Podium (Gold — simetris 4 kursi di atas panggung podium)
+      { id: 'pembina', name: 'Peninjau', role: 'Tinjauan & Masukan', color: 0xfef3c7, robe: 0x3f2e21, pos: [-3.5, 0.55, -6.4], rotY: 0.16 },
+      { id: 'pimpinan', name: 'Pimpinan Musyawarah', role: 'Koordinator Sidang', color: 0xd4af37, robe: 0x78350f, pos: [-1.15, 0.55, -5.3], rotY: 0 },
+      { id: 'notulis', name: 'Notulis Sidang', role: 'Penyusun Risalah', color: 0xf59e0b, robe: 0x451a03, pos: [1.15, 0.55, -5.3], rotY: 0 },
+      { id: 'asisten_peninjau', name: 'Asisten Peninjau', role: 'Peninjau Fundamental PDF', color: 0x38bdf8, robe: 0x1e293b, pos: [3.5, 0.55, -6.4], rotY: -0.16 },
+      // Sayap Kiri — Dalil, Fatwa Kontemporer & Pengukuran (simetris 4 kursi dengan Sayap Kanan)
+      { id: 'tafsir', name: 'Ketua Panel Tafsir', role: 'Sintesis 6 Kitab Tafsir', color: 0x38bdf8, robe: 0x0c4a6e, pos: [-5.8, 0, -2.2], rotY: 0.68 },
+      { id: 'hadits', name: 'Ketua Panel Hadits', role: 'Ahli Takhrij (7 Kitab)', color: 0x0ea5e9, robe: 0x075985, pos: [-7.6, 0, -0.5], rotY: 0.82 },
+      { id: 'fatwa_kontemporer', name: 'Ahli Fatwa Kontemporer', role: 'Penelusur Fatwa & Arsip Link', color: 0x22d3ee, robe: 0x164e63, pos: [-5.9, 0, 1.3], rotY: 0.96 },
+      { id: 'pengukuran', name: 'Ahli Pengukuran', role: 'Logika Ukur & Ambang Batas', color: 0xfbbf24, robe: 0x713f12, pos: [-7.8, 0, 2.7], rotY: 1.1 },
       // Sayap Kiri-Belakang — 7 Spesialis Kitab Hadits (1 Kitab = 1 Kursi)
-      { id: 'hadits_bukhari', name: 'Hadits Bukhari', role: 'Shahih al-Bukhari', color: 0x38bdf8, robe: 0x0369a1, ...expertArc(-126, 9.4) },
-      { id: 'hadits_muslim', name: 'Hadits Muslim', role: 'Shahih Muslim', color: 0x38bdf8, robe: 0x0369a1, ...expertArc(-112, 9.4) },
-      { id: 'hadits_abudawud', name: 'Hadits Abu Dawud', role: 'Sunan Abi Dawud', color: 0x0ea5e9, robe: 0x075985, ...expertArc(-98, 9.4) },
-      { id: 'hadits_tirmidzi', name: 'Hadits Tirmidzi', role: 'Jami\' al-Tirmidzi', color: 0x0ea5e9, robe: 0x0c4a6e, ...expertArc(-128, 11.8) },
-      { id: 'hadits_nasai', name: 'Hadits Nasa\'i', role: 'Sunan al-Nasa\'i', color: 0x0284c7, robe: 0x0c4a6e, ...expertArc(-116, 11.8) },
-      { id: 'hadits_ibnmajah', name: 'Hadits Ibn Majah', role: 'Sunan Ibn Majah', color: 0x0284c7, robe: 0x075985, ...expertArc(-104, 11.8) },
-      { id: 'hadits_ahmad', name: 'Hadits Ahmad', role: 'Musnad Ahmad', color: 0x0ea5e9, robe: 0x0369a1, ...expertArc(-92, 11.8) },
+      { id: 'hadits_bukhari', name: 'Hadits Bukhari', role: 'Shahih al-Bukhari', color: 0x38bdf8, robe: 0x0369a1, ...expertArc(-126, 9.8) },
+      { id: 'hadits_muslim', name: 'Hadits Muslim', role: 'Shahih Muslim', color: 0x38bdf8, robe: 0x0369a1, ...expertArc(-111, 9.8) },
+      { id: 'hadits_abudawud', name: 'Hadits Abu Dawud', role: 'Sunan Abi Dawud', color: 0x0ea5e9, robe: 0x075985, ...expertArc(-96, 9.8) },
+      { id: 'hadits_tirmidzi', name: 'Hadits Tirmidzi', role: 'Jami\' al-Tirmidzi', color: 0x0ea5e9, robe: 0x0c4a6e, ...expertArc(-129, 12.6) },
+      { id: 'hadits_nasai', name: 'Hadits Nasa\'i', role: 'Sunan al-Nasa\'i', color: 0x0284c7, robe: 0x0c4a6e, ...expertArc(-116, 12.6) },
+      { id: 'hadits_ibnmajah', name: 'Hadits Ibn Majah', role: 'Sunan Ibn Majah', color: 0x0284c7, robe: 0x075985, ...expertArc(-103, 12.6) },
+      { id: 'hadits_ahmad', name: 'Hadits Ahmad', role: 'Musnad Ahmad', color: 0x0ea5e9, robe: 0x0369a1, ...expertArc(-90, 12.6) },
       // Sayap Kanan-Belakang — 6 Spesialis Kitab Tafsir (1 Kitab = 1 Kursi, simetris dengan Sayap Hadits)
-      { id: 'tafsir_thabari', name: 'Tafsir al-Thabari', role: 'Jami\' al-Bayan', color: 0x38bdf8, robe: 0x0369a1, ...expertArc(98, 9.4) },
-      { id: 'tafsir_ibnkatsir', name: 'Tafsir Ibn Katsir', role: 'Tafsir al-Qur\'an al-\'Azhim', color: 0x38bdf8, robe: 0x0369a1, ...expertArc(112, 9.4) },
-      { id: 'tafsir_qurthubi', name: 'Tafsir al-Qurthubi', role: 'Al-Jami\' li Ahkam al-Qur\'an', color: 0x0ea5e9, robe: 0x075985, ...expertArc(126, 9.4) },
-      { id: 'tafsir_baghawi', name: 'Tafsir al-Baghawi', role: 'Ma\'alim al-Tanzil', color: 0x0284c7, robe: 0x0c4a6e, ...expertArc(96, 11.8) },
-      { id: 'tafsir_jalalain', name: 'Tafsir al-Jalalain', role: 'Tafsir al-Jalalain', color: 0x0284c7, robe: 0x075985, ...expertArc(112, 11.8) },
-      { id: 'tafsir_sadi', name: 'Tafsir al-Sa\'di', role: 'Taysir al-Karim al-Rahman', color: 0x0ea5e9, robe: 0x0369a1, ...expertArc(128, 11.8) },
+      { id: 'tafsir_thabari', name: 'Tafsir al-Thabari', role: 'Jami\' al-Bayan', color: 0x38bdf8, robe: 0x0369a1, ...expertArc(96, 9.8) },
+      { id: 'tafsir_ibnkatsir', name: 'Tafsir Ibn Katsir', role: 'Tafsir al-Qur\'an al-\'Azhim', color: 0x38bdf8, robe: 0x0369a1, ...expertArc(111, 9.8) },
+      { id: 'tafsir_qurthubi', name: 'Tafsir al-Qurthubi', role: 'Al-Jami\' li Ahkam al-Qur\'an', color: 0x0ea5e9, robe: 0x075985, ...expertArc(126, 9.8) },
+      { id: 'tafsir_baghawi', name: 'Tafsir al-Baghawi', role: 'Ma\'alim al-Tanzil', color: 0x0284c7, robe: 0x0c4a6e, ...expertArc(94, 12.6) },
+      { id: 'tafsir_jalalain', name: 'Tafsir al-Jalalain', role: 'Tafsir al-Jalalain', color: 0x0284c7, robe: 0x075985, ...expertArc(110, 12.6) },
+      { id: 'tafsir_sadi', name: 'Tafsir al-Sa\'di', role: 'Taysir al-Karim al-Rahman', color: 0x0ea5e9, robe: 0x0369a1, ...expertArc(126, 12.6) },
       // Barisan Tengah — 4 Mazhab (Emerald)
-      { id: 'syafii', name: 'Mazhab Syafi\'i', role: '7 Kitab Mu\'tamad', color: 0x10b981, robe: 0x064e3b, pos: [-3.5, 0, 3.85], rotY: 2.75 },
-      { id: 'hanafi', name: 'Mazhab Hanafi', role: '5 Kitab Mu\'tamad', color: 0x059669, robe: 0x065f46, pos: [-1.2, 0, 4.65], rotY: 3.0 },
-      { id: 'maliki', name: 'Mazhab Maliki', role: '5 Kitab Mu\'tamad', color: 0x14b8a6, robe: 0x115e59, pos: [1.2, 0, 4.65], rotY: -3.0 },
-      { id: 'hanbali', name: 'Mazhab Hanbali', role: '5 Kitab Mu\'tamad', color: 0x34d399, robe: 0x047857, pos: [3.5, 0, 3.85], rotY: -2.75 },
+      { id: 'syafii', name: 'Mazhab Syafi\'i', role: '7 Kitab Mu\'tamad', color: 0x10b981, robe: 0x064e3b, pos: [-3.6, 0, 4.1], rotY: 2.75 },
+      { id: 'hanafi', name: 'Mazhab Hanafi', role: '5 Kitab Mu\'tamad', color: 0x059669, robe: 0x065f46, pos: [-1.2, 0, 4.9], rotY: 3.0 },
+      { id: 'maliki', name: 'Mazhab Maliki', role: '5 Kitab Mu\'tamad', color: 0x14b8a6, robe: 0x115e59, pos: [1.2, 0, 4.9], rotY: -3.0 },
+      { id: 'hanbali', name: 'Mazhab Hanbali', role: '5 Kitab Mu\'tamad', color: 0x34d399, robe: 0x047857, pos: [3.6, 0, 4.1], rotY: -2.75 },
       // Sayap Kanan — Dewan Metodologi: Pimpinan + 3 Ahli Metodologi (Purple/Amethyst)
-      { id: 'pimpinan_metodologi', name: 'Pimpinan Ahli Metodologi', role: 'Ketua Dewan Tarjih', color: 0xe879f9, robe: 0x6b21a8, pos: [6.0, 0, -2.2], rotY: -0.68 },
-      { id: 'metodologi_iifa', name: 'Ahli Metodologi IIFA–OKI', role: 'Metodologi IIFA–OKI', color: 0xa855f7, robe: 0x4c1d95, pos: [7.5, 0, -0.5], rotY: -0.82 },
-      { id: 'metodologi_ushul', name: 'Ahli Metodologi Ushul Ifta\'', role: 'Metodologi Ushul al-Ifta\'', color: 0xc084fc, robe: 0x581c87, pos: [6.1, 0, 1.2], rotY: -0.96 },
-      { id: 'metodologi_mui', name: 'Ahli Metodologi MUI', role: 'Metodologi MUI', color: 0xd946ef, robe: 0x701a75, pos: [7.8, 0, 2.5], rotY: -1.1 },
+      { id: 'pimpinan_metodologi', name: 'Pimpinan Ahli Metodologi', role: 'Ketua Dewan Tarjih', color: 0xe879f9, robe: 0x6b21a8, pos: [5.8, 0, -2.2], rotY: -0.68 },
+      { id: 'metodologi_iifa', name: 'Ahli Metodologi IIFA–OKI', role: 'Metodologi IIFA–OKI', color: 0xa855f7, robe: 0x4c1d95, pos: [7.6, 0, -0.5], rotY: -0.82 },
+      { id: 'metodologi_ushul', name: 'Ahli Metodologi Ushul Ifta\'', role: 'Metodologi Ushul al-Ifta\'', color: 0xc084fc, robe: 0x581c87, pos: [5.9, 0, 1.3], rotY: -0.96 },
+      { id: 'metodologi_mui', name: 'Ahli Metodologi MUI', role: 'Metodologi MUI', color: 0xd946ef, robe: 0x701a75, pos: [7.8, 0, 2.7], rotY: -1.1 },
       // Barisan Luar — 6 Panel Ahl al-Khibrah × 3 (18 Kursi sejajar pada satu busur melengkung rapi)
       // Panel 1: Medis
       { id: 'ahli_medis_pro', name: 'Medis (Pro)', role: 'Ahli Medis Pro', color: 0x2dd4bf, robe: 0x115e59, ...expertArc(-80) },
