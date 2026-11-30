@@ -348,8 +348,8 @@ def stream_agy_musyawarah(topic: str, explicit_ar: str, emit):
                 journals.extend(more)
 
             if journals:
-                j_ctx = "\n\n".join(
-                    f"- [{j['tier']} | ISSN {j['issn']} | File lokal: referensi-jurnal/{j['local_file']} ({j['size_kb']} KB)] {j['authors']} ({j['year']}). {j['title']} {j['journal']}. {j['url']}\n  Cuplikan isi PDF: {j.get('excerpt') or '(tidak ada cuplikan teks)'}"
+                j_ctx = "\n".join(
+                    f"- [{j['tier']} | ISSN {j['issn']} | PDF: hasil/{folder_name}/referensi-jurnal/{j['local_file']} ({j['size_kb']} KB) | FULL TEXT ({j.get('full_text_pages', 0)} hlm, {j.get('full_text_chars', 0)} karakter): hasil/{folder_name}/referensi-jurnal/{j.get('full_text_file', '')}] {j['authors']} ({j['year']}). {j['title']} {j['journal']}. {j['url']}"
                     for j in journals
                 )
             else:
@@ -363,9 +363,9 @@ def stream_agy_musyawarah(topic: str, explicit_ar: str, emit):
                     (
                         f"Topik: \"{topic}\". Peran Anda: {side_label} bidang {label}.\n"
                         f"Protokol & Pertanyaan Kunci dari Pimpinan Metodologi:\n{protocol_res['detail']}\n\n"
-                        f"Berikut kumpulan jurnal bereputasi (minimal 6 bila tersedia, prioritas internasional/Scopus lalu Indonesia) yang SUDAH DIUNDUH PDF-nya ke `hasil/{folder_name}/referensi-jurnal/`:\n{j_ctx}\n\n"
+                        f"Berikut kumpulan jurnal bereputasi (minimal 6 bila tersedia, prioritas internasional/Scopus lalu Indonesia) yang SUDAH DIUNDUH PDF-nya beserta EKSTRAK FULL TEXT seluruh halamannya (`.txt`) di `hasil/{folder_name}/referensi-jurnal/`:\n{j_ctx}\n\n"
                         f"{focus_instruction}\n"
-                        f"ATURAN WAJIB: Jawab pertanyaan protokol metodologi secara mendalam, sertakan angka/satuan spesifik bila ada di jurnal, dan hanya rujuk jurnal PDF yang berhasil diunduh di atas (sertakan Penulis, Tahun, Jurnal, ISSN, DOI/URL, dan nama file lokal `referensi-jurnal/...pdf`)."
+                        f"ATURAN WAJIB: BACA SELURUH ISI FILE FULL TEXT (`.txt`) dari setiap jurnal di atas secara utuh (termasuk Abstract, Methods, Results, Tabel, angka N/M/SD/p, Discussion, dan Conclusion) menggunakan tool baca file Anda. Jawab pertanyaan protokol metodologi secara mendalam berbasis isi penuh jurnal, dan hanya rujuk jurnal yang berhasil diunduh di atas (sertakan Penulis, Tahun, Jurnal, ISSN, DOI/URL, dan nama file lokal `referensi-jurnal/...pdf`)."
                     ),
                 )
                 emit({"type": "result", "step": res})
@@ -532,11 +532,11 @@ def stream_agy_musyawarah(topic: str, explicit_ar: str, emit):
                 prefix=f"{code}_r2",
             )
             if extra_j:
-                extra_txt = "\n\n".join(
-                    f"- [{j['tier']} | ISSN {j['issn']} | File lokal: referensi-jurnal/{j['local_file']} ({j['size_kb']} KB)] {j['authors']} ({j['year']}). {j['title']} {j['journal']}. {j['url']}\n  Cuplikan isi PDF: {j.get('excerpt') or '(tidak ada cuplikan teks)'}"
+                extra_txt = "\n".join(
+                    f"- [{j['tier']} | ISSN {j['issn']} | PDF: hasil/{folder_name}/referensi-jurnal/{j['local_file']} ({j['size_kb']} KB) | FULL TEXT ({j.get('full_text_pages', 0)} hlm, {j.get('full_text_chars', 0)} karakter): hasil/{folder_name}/referensi-jurnal/{j.get('full_text_file', '')}] {j['authors']} ({j['year']}). {j['title']} {j['journal']}. {j['url']}"
                     for j in extra_j
                 )
-                j_ctx = (j_ctx + "\n\n" + extra_txt).strip()
+                j_ctx = (j_ctx + "\n" + extra_txt).strip()
 
             res_r2 = run_agy_agent(
                 lead_id,
@@ -544,8 +544,8 @@ def stream_agy_musyawarah(topic: str, explicit_ar: str, emit):
                 (
                     f"Topik: \"{topic}\". Anda dipanggil kembali pada PUTARAN KE-2 sebagai Pimpinan Panel Ahli {label}.\n"
                     f"Pertanyaan lanjutan yang perlu diklarifikasi agar batasan/ukuran hukum menjadi jelas:\n{followup_q}\n\n"
-                    f"Jurnal PDF bereputasi yang tersedia di `hasil/{folder_name}/referensi-jurnal/`:\n{j_ctx or 'Gunakan data terverifikasi dari jurnal Putaran 1.'}\n\n"
-                    f"Jawab secara presisi, sertakan angka, takaran, satuan, atau parameter konkret dari jurnal."
+                    f"Jurnal PDF bereputasi beserta FULL TEXT (`.txt`) seluruh halamannya yang tersedia di `hasil/{folder_name}/referensi-jurnal/`:\n{j_ctx or 'Gunakan data terverifikasi dari jurnal Putaran 1.'}\n\n"
+                    f"WAJIB baca file FULL TEXT (`.txt`) jurnal yang relevan secara utuh menggunakan tool baca file Anda, lalu jawab secara presisi dengan angka, takaran, satuan, atau parameter konkret dari jurnal."
                 ),
             )
             emit({"type": "result", "step": res_r2})

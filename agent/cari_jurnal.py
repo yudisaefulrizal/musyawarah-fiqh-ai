@@ -75,21 +75,34 @@ def reconstruct_abstract(inv_idx) -> str:
     return " ".join(pos_map[k] for k in sorted(pos_map))[:900]
 
 
-def extract_pdf_excerpt(pdf_path: str, fallback_abstract: str = "", max_chars: int = 1200) -> str:
-    """Ekstrak abstrak & cuplikan teks nyata dari 3 halaman pertama PDF (via pdftotext)."""
+def extract_full_pdf_text(pdf_path: str, fallback_abstract: str = "") -> dict:
+    """Ekstrak 100% teks penuh seluruh halaman PDF ke file .txt pendamping (via pdftotext)."""
+    txt_path = re.sub(r"\.pdf$", ".txt", pdf_path, flags=re.I)
+    text = ""
     try:
         proc = subprocess.run(
-            ["pdftotext", "-f", "1", "-l", "3", pdf_path, "-"],
+            ["pdftotext", pdf_path, "-"],
             capture_output=True,
             text=True,
-            timeout=15,
+            timeout=30,
         )
-        txt = re.sub(r"\s+", " ", (proc.stdout or "")).strip()
-        if len(txt) >= 120:
-            return txt[:max_chars]
+        raw = (proc.stdout or "").strip()
+        if len(raw) >= 120:
+            text = raw
     except Exception:
         pass
-    return (fallback_abstract or "")[:max_chars]
+    if not text:
+        text = fallback_abstract or ""
+    if text:
+        with open(txt_path, "w", encoding="utf-8") as f:
+            f.write(text)
+    pages = text.count("\x0c") + 1 if text else 0
+    return {
+        "txt_file": os.path.basename(txt_path) if text else "",
+        "txt_path": txt_path if text else "",
+        "chars": len(text),
+        "pages": pages,
+    }
 
 
 def fetch_openalex_journals(query: str, country_code: str = "", per_page: int = 25):
@@ -192,7 +205,7 @@ def search_and_download_journals(query: str, dest_dir: str, domain: str = "gener
 
             if ok:
                 size_kb = os.path.getsize(dest_path) / 1024
-                excerpt = extract_pdf_excerpt(dest_path, cand.get("abstract", ""))
+                ft = extract_full_pdf_text(dest_path, cand.get("abstract", ""))
                 downloaded.append(
                     {
                         "tier": cand["tier"],
@@ -205,7 +218,9 @@ def search_and_download_journals(query: str, dest_dir: str, domain: str = "gener
                         "local_file": fname,
                         "local_path": dest_path,
                         "size_kb": round(size_kb, 1),
-                        "excerpt": excerpt,
+                        "full_text_file": ft["txt_file"],
+                        "full_text_chars": ft["chars"],
+                        "full_text_pages": ft["pages"],
                     }
                 )
 
