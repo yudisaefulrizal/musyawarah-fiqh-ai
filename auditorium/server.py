@@ -513,9 +513,10 @@ def run_agy_agent(agent_id: str, stage: str, prompt_body: str, extra_format: str
         "900s",
         "--add-dir",
         WORKSPACE_ROOT,
+        "--dangerously-skip-permissions",
     ]
     if allow_write:
-        cmd.extend(["--mode", "auto", "--dangerously-skip-permissions"])
+        cmd.extend(["--mode", "auto"])
 
     try:
         proc = subprocess.run(
