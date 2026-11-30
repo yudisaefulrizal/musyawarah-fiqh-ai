@@ -243,11 +243,23 @@ class MusyawarahQueueManager:
                         session_folders.add(job["folder"])
 
         completed_session.reverse()
+        dedup_completed = []
+        seen_folders = set()
+        for item in completed_session:
+            fld = item.get("folder")
+            if fld and item.get("status") == "done":
+                if fld in seen_folders:
+                    continue
+                seen_folders.add(fld)
+                if item.get("job_type") == "pembina_update" and item.get("topic", "").startswith("[Update] "):
+                    item = dict(item, topic=item["topic"][len("[Update] "):])
+            dedup_completed.append(item)
+
         archive_items = _read_hasil_archive(exclude_folders=session_folders)
         return {
             "active": active,
             "queued": queued,
-            "completed": completed_session + archive_items,
+            "completed": dedup_completed + archive_items,
         }
 
     def subscribe(self, job_id: str):
