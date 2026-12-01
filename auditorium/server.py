@@ -43,7 +43,31 @@ if not logger.handlers:
     logger.addHandler(_fh)
     logger.addHandler(_sh)
 
+def _load_env_file(path):
+    """Muat KEY=VALUE dari .env. Variabel yang sudah ada di environment tidak ditimpa."""
+    if not os.path.isfile(path):
+        return
+    with open(path, "r", encoding="utf-8-sig") as f:
+        for line in f:
+            line = line.strip()
+            if not line or line.startswith("#") or "=" not in line:
+                continue
+            key, value = line.split("=", 1)
+            value = value.strip()
+            if value[:1] in ("'", '"'):
+                value = value[1:].split(value[0], 1)[0]
+            else:
+                value = value.split(" #", 1)[0].strip()
+            os.environ.setdefault(key.strip(), value)
+
+
+_load_env_file(os.path.join(WORKSPACE_ROOT, ".env"))
+
+# 1 = agy, 2 = Claude Code (login langganan di PC ini)
+AI_PROVIDER = "claude" if os.environ.get("AI_PROVIDER") == "2" else "agy"
+
 AGY_BIN = os.environ.get("AGY_BIN") or shutil.which("agy") or os.path.expanduser("~/.local/bin/agy")
+CLAUDE_BIN = shutil.which("claude") or os.path.expanduser("~/.local/bin/claude")
 
 sys.path.insert(0, AGENT_ROOT)
 sys.path.insert(0, BASE_DIR)
@@ -845,22 +869,11 @@ def search_category_db(category: str, ar_query: str, limit: int = 4, kitab_filte
         return []
 
 
-def run_agy_agent(agent_id: str, stage: str, prompt_body: str, extra_format: str = "", allow_write: bool = False, effort: str = "low") -> dict:
-    skill_text = read_skill(agent_id)
-    full_prompt = (
-        f"Berikut adalah SKILL.md dan peran wajib Anda:\n"
-        f"---\n{skill_text}\n---\n\n"
-        f"{prompt_body}\n\n"
-        f"Jawab SINGKAT, AKURAT, dan terstruktur persis dalam baris berlabel berikut (tanpa blok kode markdown):\n"
-        f"BUBBLE: <ringkasan 1-2 kalimat maksimal 165 karakter untuk balon teks di atas kepala>\n"
-        f"DETAIL: <penjelasan lengkap/ringkas beserta kutipan Arab atau temuan jurnal>\n"
-        f"CITATION: <sumber kitab/jurnal/DOI/halaman>\n"
-        f"{extra_format}"
-    )
+def _run_agy_cli(prompt: str, allow_write: bool, effort: str) -> str:
     cmd = [
         AGY_BIN,
         "-p",
-        full_prompt,
+        prompt,
         "--output-format",
         "text",
         "--effort",
@@ -874,24 +887,72 @@ def run_agy_agent(agent_id: str, stage: str, prompt_body: str, extra_format: str
     if allow_write:
         cmd.extend(["--mode", "auto"])
 
+    proc = subprocess.run(
+        cmd,
+        cwd=WORKSPACE_ROOT,
+        capture_output=True,
+        text=True,
+        timeout=910,
+    )
+    out = (proc.stdout or "").strip()
+    err = (proc.stderr or "").strip()
+    if proc.returncode != 0:
+        logger.warning("agy exit=%s stderr=%s", proc.returncode, err[:500])
+    return out or err or "Tidak ada output dari agy."
+
+
+def _run_claude_cli(prompt: str, allow_write: bool, effort: str) -> str:
+    cmd = [
+        CLAUDE_BIN,
+        "-p",
+        "--output-format",
+        "text",
+        "--effort",
+        effort,
+        "--add-dir",
+        WORKSPACE_ROOT,
+        "--dangerously-skip-permissions",
+        "--strict-mcp-config",
+    ]
+    # Tanpa variabel API agar yang dipakai login langganan
+    env = {k: v for k, v in os.environ.items() if k not in ("ANTHROPIC_API_KEY", "ANTHROPIC_AUTH_TOKEN", "CLAUDECODE")}
+
+    # Prompt dikirim lewat stdin karena bisa melebihi batas panjang argumen
+    proc = subprocess.run(
+        cmd,
+        cwd=WORKSPACE_ROOT,
+        env=env,
+        input=prompt,
+        capture_output=True,
+        text=True,
+        timeout=910,
+    )
+    out = (proc.stdout or "").strip()
+    err = (proc.stderr or "").strip()
+    if proc.returncode != 0:
+        logger.warning("claude exit=%s stderr=%s", proc.returncode, err[:500])
+    return out or err or "Tidak ada output dari claude."
+
+
+def run_agy_agent(agent_id: str, stage: str, prompt_body: str, extra_format: str = "", allow_write: bool = False, effort: str = "low") -> dict:
+    skill_text = read_skill(agent_id)
+    full_prompt = (
+        f"Berikut adalah SKILL.md dan peran wajib Anda:\n"
+        f"---\n{skill_text}\n---\n\n"
+        f"{prompt_body}\n\n"
+        f"Jawab SINGKAT, AKURAT, dan terstruktur persis dalam baris berlabel berikut (tanpa blok kode markdown):\n"
+        f"BUBBLE: <ringkasan 1-2 kalimat maksimal 165 karakter untuk balon teks di atas kepala>\n"
+        f"DETAIL: <penjelasan lengkap/ringkas beserta kutipan Arab atau temuan jurnal>\n"
+        f"CITATION: <sumber kitab/jurnal/DOI/halaman>\n"
+        f"{extra_format}"
+    )
+    runner = _run_claude_cli if AI_PROVIDER == "claude" else _run_agy_cli
     try:
-        logger.info("Menjalankan agent=%s stage=%s allow_write=%s", agent_id, stage, allow_write)
-        proc = subprocess.run(
-            cmd,
-            cwd=WORKSPACE_ROOT,
-            capture_output=True,
-            text=True,
-            timeout=910,
-        )
-        out = (proc.stdout or "").strip()
-        err = (proc.stderr or "").strip()
-        if proc.returncode != 0:
-            logger.warning("Agent=%s exit=%s stderr=%s", agent_id, proc.returncode, err[:500])
-        if not out:
-            out = err or "Tidak ada output dari agy."
+        logger.info("Menjalankan provider=%s agent=%s stage=%s allow_write=%s", AI_PROVIDER, agent_id, stage, allow_write)
+        out = runner(full_prompt, allow_write, effort)
     except Exception as exc:
         logger.exception("Gagal menjalankan agent=%s: %s", agent_id, exc)
-        out = f"BUBBLE: Gagal menjalankan agy ({exc})\nDETAIL: {exc}\nCITATION: Error"
+        out = f"BUBBLE: Gagal menjalankan {AI_PROVIDER} ({exc})\nDETAIL: {exc}\nCITATION: Error"
 
     parsed = {"BUBBLE": "", "DETAIL": "", "CITATION": "", "AHLI": "", "QUERY_EN": "", "QUERY_AR": "", "FOLLOWUP_AHLI": "", "FOLLOWUP_Q": "", "STATUS": ""}
     for line in out.splitlines():

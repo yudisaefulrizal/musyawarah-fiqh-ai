@@ -18,3 +18,6 @@ kitab-rujukan-inti/**/*_md/*.md
 # Arsip hasil musyawarah lokal (tidak diunggah ke GitHub)
 hasil/
 *.zip
+
+# Pengaturan lokal
+.env
