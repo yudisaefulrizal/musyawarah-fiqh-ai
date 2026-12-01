@@ -74,6 +74,7 @@ sys.path.insert(0, BASE_DIR)
 import cari_fatwa  # noqa: E402
 import cari_jurnal  # noqa: E402
 import pdf_journal  # noqa: E402
+import verifikasi_rujukan  # noqa: E402
 
 HARAKAT_RE = re.compile(r"[\u064B-\u065F\u0670\u0640]")
 
@@ -449,6 +450,7 @@ AGENT_SKILL_MAP = {
     "ushul_ketua": ("agent-ushul-ketua", None),
     "notulis": ("agent-notulis", None),
     "asisten_peninjau": ("agent-asisten-peninjau", None),
+    "verifikator": ("agent-verifikator-rujukan", None),
 }
 for _hid, _hfolder, _hlabel, _hkitab in HADITS_KITAB_SPECS:
     AGENT_SKILL_MAP[_hid] = (_hfolder, "kitab-hadits-utama")
@@ -981,6 +983,64 @@ def run_agy_agent(agent_id: str, stage: str, prompt_body: str, extra_format: str
     }
 
 
+def run_verifikasi_rujukan(sources: list, ref_dir: str, stage: str, emit, ask_agent: bool = True) -> dict:
+    """Cocokkan rujukan dengan kode; agent hanya menilai yang berstatus TIDAK COCOK.
+
+    sources: daftar (nama_sumber, teks).
+    """
+    emit({"type": "thinking", "agentId": "verifikator", "stage": stage, "bubble": "Mencocokkan kutipan dengan database kitab & berkas jurnal..."})
+    try:
+        results = []
+        for name, text in sources:
+            results.extend(verifikasi_rujukan.check_quotes(text, name))
+            results.extend(verifikasi_rujukan.check_journals(text, ref_dir, name))
+        # Rujukan sama yang disampaikan beberapa agent cukup dilaporkan sekali
+        unique = {}
+        for r in results:
+            unique.setdefault((r["kutipan"], r["status"], r["catatan"]), r)
+        results = list(unique.values())
+        summary = verifikasi_rujukan.summarize(results)
+    except Exception as exc:
+        logger.exception("Verifikasi rujukan gagal: %s", exc)
+        step = {"stage": stage, "agentId": "verifikator", "bubble": "Verifikasi rujukan gagal dijalankan.", "detail": str(exc), "citation": "Error"}
+        emit({"type": "result", "step": step})
+        return {"report": f"VERIFIKASI GAGAL ({exc}). Rujukan belum diperiksa.", "findings": ""}
+
+    logger.info("%s: %s", stage, summary)
+    problems = [r for r in results if r["status"] != verifikasi_rujukan.OK]
+    findings = verifikasi_rujukan.format_items(problems)
+    doubtful = [r for r in problems if r["status"] == verifikasi_rujukan.MISMATCH]
+    assessment = ""
+    if doubtful and ask_agent:
+        res = run_agy_agent(
+            "verifikator",
+            stage,
+            (
+                "Kode sudah mencocokkan seluruh rujukan. Nilai HANYA temuan TIDAK COCOK berikut sesuai SKILL.md. "
+                "Tulis seluruh penilaian dalam satu baris DETAIL, bernomor sesuai temuan.\n\n"
+                + verifikasi_rujukan.format_items(doubtful, max_quote=800)
+            ),
+        )
+        assessment = res["detail"]
+        res["bubble"] = f"{summary}."[:165]
+    else:
+        res = {"stage": stage, "agentId": "verifikator", "bubble": f"{summary}."[:165], "detail": findings or summary, "citation": "Pencocokan otomatis database kitab & berkas jurnal"}
+    emit({"type": "result", "step": res})
+
+    report = summary
+    if findings:
+        report += "\n\nRujukan bermasalah:\n" + findings
+    if assessment:
+        report += "\n\nPenilaian Verifikator atas temuan TIDAK COCOK (urutan sesuai daftar temuan TIDAK COCOK):\n" + assessment
+    return {"report": report, "findings": findings and report}
+
+
+def _save_verifikasi(folder_path: str, title: str, report: str):
+    # Sengaja .txt: berkas .md di folder hasil dianggap sebagai artikel
+    with open(os.path.join(folder_path, "verifikasi-rujukan.txt"), "a", encoding="utf-8") as f:
+        f.write(f"=== {title} ({datetime.now():%Y-%m-%d %H:%M}) ===\n{report}\n\n")
+
+
 def parse_appointed_experts(ahli_raw: str):
     if not ahli_raw or "none" in ahli_raw.lower():
         return []
@@ -1488,6 +1548,20 @@ def stream_agy_musyawarah(topic: str, explicit_ar: str, emit):
         emit({"type": "result", "step": ukur_res})
         expert_ctx = expert_ctx + "\n\n" + round2_ctx
 
+    # Tahap 6C: Verifikasi Rujukan sebelum Sidang Metodologi
+    cited_results = [
+        *((f"Dalil {k}", v) for k, v in dalil_results.items()),
+        *((f"Mazhab {k}", v) for k, v in mazhab_results.items()),
+        *((f"Ushul {k}", v) for k, v in ushul_book_results.items()),
+        ("Ketua Ushul", ushul_res),
+        ("Fatwa", fatwa_res),
+        ("Pengukuran", ukur_res),
+    ]
+    verif_sources = [(name, f"{r['detail']}\n\n{r['citation']}") for name, r in cited_results]
+    verif_sources.append(("Panel Ahli", expert_ctx))
+    verif = run_verifikasi_rujukan(verif_sources, ref_dir, "6C. Verifikasi Rujukan (Pra-Metodologi)", emit)
+    _save_verifikasi(folder_path, "Sebelum Sidang Metodologi", verif["report"])
+
     summary_ctx = (
         f"Topik: {topic} ({ar_query})\n"
         f"Pimpinan Musyawarah: {pimp_res['detail']}\n\n"
@@ -1497,7 +1571,9 @@ def stream_agy_musyawarah(topic: str, explicit_ar: str, emit):
         f"Pendapat 4 Mazhab:\n{mazhab_ctx}\n\n"
         f"Analisis Tim Ushul Fiqh (Al-Risalah, Raudhah al-Nazhir, Al-Muwafaqat, Al-Qawa'id):\n{ushul_res['detail']} ({ushul_res['citation']})\n\n"
         f"Tinjauan Fatwa Kontemporer yang Sudah Ada (`referensi-fatwa/referensi-link-fatwa.md`):\n{fatwa_res['detail']} ({fatwa_res['citation']})\n\n"
-        f"Operasionalisasi Pengukuran & Batasan Konkret (Ahli Pengukuran):\n{ukur_res['detail']} ({ukur_res['citation']})"
+        f"Operasionalisasi Pengukuran & Batasan Konkret (Ahli Pengukuran):\n{ukur_res['detail']} ({ukur_res['citation']})\n\n"
+        f"Hasil Verifikasi Rujukan (Tahqiq al-Nuqul):\n{verif['report']}\n"
+        f"ATURAN: rujukan TIDAK DITEMUKAN atau yang dinilai SALAH/BELUM PASTI dilarang dijadikan sandaran tarjih maupun dikutip, kecuali sudah dikoreksi sesuai sumber."
     )
 
     # Tahap 7 (Paralel -> Sintesis): Sidang Akhir Dewan Metodologi (3 Ahli Metodologi -> Pimpinan Metodologi)
@@ -1562,6 +1638,17 @@ def stream_agy_musyawarah(topic: str, explicit_ar: str, emit):
         except Exception as exc:
             logger.exception("Gagal membuat PDF untuk %s: %s", md_target, exc)
 
+    def verify_article(stage, ask_agent=True):
+        with open(md_target, "r", encoding="utf-8", errors="ignore") as mf:
+            article = mf.read()
+        return run_verifikasi_rujukan([("Artikel", article)], ref_dir, stage, emit, ask_agent=ask_agent)
+
+    article_findings = ""
+    if os.path.exists(md_target):
+        article_verif = verify_article("8B. Verifikasi Rujukan Artikel Final")
+        article_findings = article_verif["findings"]
+        _save_verifikasi(folder_path, "Artikel Final", article_verif["report"])
+
     # Tahap 9: Asisten Peninjau memeriksa fundamental pembahasan pada PDF final -> Pimpinan Metodologi (berbasis Ahli)
     if os.path.exists(pdf_target) or os.path.exists(md_target):
         pdf_text = _extract_pdf_text(pdf_target)
@@ -1582,6 +1669,12 @@ def stream_agy_musyawarah(topic: str, explicit_ar: str, emit):
                 f"Periksa PDF final di `hasil/{folder_name}/{slug}.pdf` untuk topik \"{topic}\" terhadap ringkasan hasil sidang berikut. "
                 f"Fokus HANYA pada 4 pilar fundamental (akurasi tarjih & dawabit, kejujuran & kelengkapan rujukan, alur istinbath & wajh al-tarjih, ketuntasan masalah).\n\n"
                 f"=== TEKS PDF FINAL ===\n{pdf_text}\n\n"
+                + (
+                    f"=== TEMUAN VERIFIKASI RUJUKAN PADA ARTIKEL ===\n{article_findings}\n"
+                    "Rujukan yang TIDAK DITEMUKAN atau dinilai SALAH/BELUM PASTI adalah cacat fundamental: nyatakan PERLU_TINDAK_LANJUT dan tulis sebagai [PERBAIKI_ARTIKEL] beserta koreksinya.\n\n"
+                    if article_findings else ""
+                )
+                +
                 f"=== TARJIH FINAL PIMPINAN METODOLOGI ===\n{pimp_met_res['detail']}\n\n"
                 f"=== RINGKASAN SIDANG TAHAP 1-7 ===\n{summary_ctx[:10000]}"
             ),
@@ -1653,6 +1746,7 @@ def stream_agy_musyawarah(topic: str, explicit_ar: str, emit):
                     f"EDIT LANGSUNG file asli `hasil/{folder_name}/{slug}.md` untuk topik \"{topic}\" berdasarkan arahan Pimpinan Metodologi berikut.\n"
                     f"Tetap patuhi penuh `metodologi/hasil/format-final.md` (IMRaD, APA 7th, tanpa em-dash, tanpa istilah internal sistem/tinjauan).\n\n"
                     f"Arahan Perbaikan Pimpinan Metodologi:\n{pm_rev_res['detail']}"
+                    + (f"\n\nTemuan Verifikasi Rujukan (perbaiki sesuai sumber; hapus rujukan yang tidak dapat dipastikan):\n{article_findings}" if article_findings else "")
                     + (f"\n\nData Spesialis Terverifikasi:\n{specialist_ctx}" if specialist_ctx else "")
                 ),
                 allow_write=True,
@@ -1663,6 +1757,8 @@ def stream_agy_musyawarah(topic: str, explicit_ar: str, emit):
                     pdf_journal.markdown_to_journal_pdf(md_target, pdf_target)
                 except Exception as exc:
                     logger.exception("Gagal merender ulang PDF untuk %s: %s", md_target, exc)
+                final_verif = verify_article("9E. Verifikasi Rujukan Setelah Revisi", ask_agent=False)
+                _save_verifikasi(folder_path, "Artikel Setelah Revisi", final_verif["report"])
 
     emit({"type": "done", "topic": topic, "ar_query": ar_query, "folder": folder_name})
 

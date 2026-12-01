@@ -9,6 +9,7 @@ import json
 import os
 import re
 import subprocess
+import threading
 import urllib.parse
 import urllib.request
 
@@ -165,6 +166,24 @@ def fetch_openalex_journals(query: str, country_code: str = "", per_page: int = 
     return candidates
 
 
+_METADATA_LOCK = threading.Lock()
+
+
+def _save_metadata(dest_dir: str, journals: list):
+    """Catat judul & tautan tiap PDF di metadata.json untuk Verifikasi Rujukan."""
+    path = os.path.join(dest_dir, "metadata.json")
+    with _METADATA_LOCK:
+        try:
+            with open(path, "r", encoding="utf-8") as f:
+                data = json.load(f)
+        except (OSError, ValueError):
+            data = {}
+        for j in journals:
+            data[j["local_file"]] = {k: j[k] for k in ("title", "authors", "year", "journal", "url")}
+        with open(path, "w", encoding="utf-8") as f:
+            json.dump(data, f, ensure_ascii=False, indent=2)
+
+
 def search_and_download_journals(query: str, dest_dir: str, domain: str = "general", limit: int = 6, prefix: str = "", exclude_titles=None):
     os.makedirs(dest_dir, exist_ok=True)
     # Prioritas 1: Jurnal Internasional Bereputasi (ber-ISSN, peer-reviewed)
@@ -231,6 +250,7 @@ def search_and_download_journals(query: str, dest_dir: str, domain: str = "gener
         id_candidates = fetch_openalex_journals(query, country_code="ID", per_page=25)
         consume(id_candidates)
 
+    _save_metadata(dest_dir, downloaded)
     return downloaded
 
 

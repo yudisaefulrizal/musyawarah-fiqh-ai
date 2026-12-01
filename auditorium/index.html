@@ -634,7 +634,7 @@
       sctx.fillRect(30, 30, 1340, 102);
       sctx.fillStyle = '#fde68a';
       sctx.font = 'bold 30px sans-serif';
-      sctx.fillText('مجلس الفقه  •  MUSYAWARAH FIQH (51 AGENT • 9 TAHAP)', 54, 72);
+      sctx.fillText('مجلس الفقه  •  MUSYAWARAH FIQH (52 AGENT • 9 TAHAP)', 54, 72);
       sctx.fillStyle = '#ffffff';
       sctx.font = 'bold 34px sans-serif';
       sctx.fillText(`Topik: ${topic || 'Menunggu Topik...'}`, 54, 114);
@@ -764,6 +764,7 @@
 
       // 6. Tim Fatwa Kontemporer & Pengukuran (Sayap Kanan-Bawah)
       { id: 'fatwa_kontemporer', name: 'Ahli Fatwa Kontemporer', role: 'Penelusur Fatwa & Arsip Link', color: 0x22d3ee, robe: 0x164e63, pos: [6.2, 0, 1.2], rotY: -1.0 },
+      { id: 'verifikator', name: 'Verifikator Rujukan', role: 'Tahqiq al-Nuqul', color: 0xa3e635, robe: 0x365314, pos: [6.9, 0, 4.5], rotY: -1.2 },
       { id: 'pengukuran', name: 'Ahli Pengukuran', role: 'Logika Ukur & Ambang Batas', color: 0xfbbf24, robe: 0x713f12, pos: [8.2, 0, 2.3], rotY: -1.08 },
 
       // 7. Barisan Luar — 6 Tim Ahl al-Khibrah × 3 (18 Kursi berkelompok per Tim di Busur R = 15.8)
@@ -899,7 +900,7 @@
     }
 
     AGENTS.forEach(createAgentStation);
-    drawScreen('Zakat Fitrah', 'Siap Musyawarah', 'Pimpinan Musyawarah', 'Ketik topik fiqh di bawah lalu klik "Mulai Musyawarah" untuk menjalankan sidang 51 agent secara langsung.', 0, 12);
+    drawScreen('Zakat Fitrah', 'Siap Musyawarah', 'Pimpinan Musyawarah', 'Ketik topik fiqh di bawah lalu klik "Mulai Musyawarah" untuk menjalankan sidang 52 agent secara langsung.', 0, 12);
 
     // 7. Playback & Live API Integration
     let session = null;
