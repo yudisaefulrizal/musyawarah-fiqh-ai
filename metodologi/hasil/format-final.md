@@ -64,7 +64,7 @@ Paragraf tunggal (150–250 kata) dalam bahasa Indonesia.
 Latar belakang masalah, urgensi dan realitas lapangan (*tashwir al-masʾalah*), pemetaan bab fiqh (*takyif fiqhi*), serta rumusan tujuan kajian.
 
 ## Metode Penelitian
-Jenis dan pendekatan penelitian (kualitatif-komparatif *fiqh muqaran*), sumber data primer (Al-Qurʾān, *Kutubus Sittah*, kitab induk *muʿtamad* empat mazhab, serta jurnal ilmiah bereputasi), dan teknik analisis lintas metodologi fatwa (IIFA–OKI, *Ushul al-Iftaʾ*, dan MUI).
+Jenis dan pendekatan penelitian (kualitatif-komparatif *fiqh muqaran*), sumber data primer (Al-Qurʾān, *Kutubus Sittah*, kitab induk *muʿtamad* empat mazhab, serta jurnal ilmiah bereputasi), dan teknik analisis istinbath dengan kaidah ushul fiqh.
 
 ## Hasil dan Pembahasan
 ### Tinjauan Fakta Ilmiah dan Realitas Empiris
@@ -74,9 +74,10 @@ Jenis dan pendekatan penelitian (kualitatif-komparatif *fiqh muqaran*), sumber d
 #### Mazhab Hanafi
 #### Mazhab Maliki
 #### Mazhab Hanbali
-### Tinjauan Fatwa Kontemporer
+### Perbandingan Keputusan Lembaga
+*(Hanya bila ada dokumen resmi yang benar-benar dipakai sebagai pembanding. Bila tidak, subbab ini dihapus dan tidak ada lembaga yang disebut di bagian mana pun.)*
 ### Operasionalisasi Pengukuran dan Batasan Hukum
-### Analisis Lintas Metodologi dan Tarjih Final
+### Analisis Ushul Fiqh dan Tarjih Final
 
 ## Kesimpulan
 Rumusan jawaban hukum final (*qarar* / *tarjih*), implikasi pokok, dan rekomendasi praktis.

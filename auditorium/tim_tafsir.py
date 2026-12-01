@@ -74,9 +74,10 @@ def _tulis(folder: str, nama: str, isi: str) -> str:
     return path
 
 
-def jalankan(topic: str, protokol: str, folder_path: str, folder_name: str, run_agent, emit) -> dict:
-    tim = os.path.join(folder_path, "tim-tafsir")
-    rel = f"hasil/{folder_name}/tim-tafsir"
+def jalankan(topic: str, protokol: str, folder_path: str, folder_name: str, run_agent, emit, sub: str = "") -> dict:
+    """`sub` memisahkan berkas pemanggilan ulang agar hasil sidang utama tidak tertimpa."""
+    tim = os.path.join(folder_path, "tim-tafsir", sub)
+    rel = "/".join(filter(None, [f"hasil/{folder_name}/tim-tafsir", sub]))
     tahap = "4. Ketua Tim Tafsir — Menentukan Ayat"
     emit({"type": "thinking", "agentId": "tafsir", "stage": tahap, "bubble": "Menentukan ayat yang relevan..."})
     pilih = run_agent(

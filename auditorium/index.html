@@ -634,13 +634,13 @@
       sctx.fillRect(30, 30, 1340, 102);
       sctx.fillStyle = '#fde68a';
       sctx.font = 'bold 30px sans-serif';
-      sctx.fillText('مجلس الفقه  •  MUSYAWARAH FIQH (48 AGENT • 9 TAHAP)', 54, 72);
+      sctx.fillText('مجلس الفقه  •  MUSYAWARAH FIQH (45 AGENT • 9 TAHAP)', 54, 72);
       sctx.fillStyle = '#ffffff';
       sctx.font = 'bold 34px sans-serif';
       sctx.fillText(`Topik: ${topic || 'Menunggu Topik...'}`, 54, 114);
 
       // 8-Stage Flow Diagram
-      const phases = ['1. Tashwir', '2. Protokol', '3. Ahli', '4. Dalil', '5. 4 Mazhab', '6. Fatwa/Ukur', '7. Metodologi', '8. Jurnal'];
+      const phases = ['1. Tashwir', '2. Protokol', '3. Ahli', '4. Dalil', '5. 4 Mazhab', '6. Ukur', '7. Tarjih', '8. Jurnal'];
       const activePhase = stageTitle.startsWith('1.') ? 0 : stageTitle.startsWith('2.') ? 1 : stageTitle.startsWith('3.') ? 2 : stageTitle.startsWith('4.') ? 3 : stageTitle.startsWith('5.') ? 4 : stageTitle.startsWith('6') ? 5 : stageTitle.startsWith('7.') ? 6 : 7;
       phases.forEach((p, idx) => {
         const bx = 42 + idx * 165;
@@ -708,7 +708,7 @@
     botBar.position.y = 1.22;
     scene.add(botBar);
 
-    // 6. 49 Agent Stations — Dikelompokkan per Tim (Ketua di depan, Anggota di belakang, jarak minimal >= 2.20m)
+    // 6. 45 Agent Stations — Dikelompokkan per Tim (Ketua di depan, Anggota di belakang, jarak minimal >= 2.20m)
     function expertArc(deg, R = 15.8, cz = -1.0) {
       const rad = (deg * Math.PI) / 180;
       const x = Math.sin(rad) * R;
@@ -753,14 +753,11 @@
       { id: 'ushul_muwafaqat', name: 'Ushul: Al-Muwafaqat', role: 'al-Syathibi (Maqashid)', color: 0xfbbf24, robe: 0x92400e, ...expertArc(7, 10.6) },
       { id: 'ushul_qawaid', name: 'Ushul: Al-Qawa\'id', role: 'Ibn Rajab (Qawa\'id)', color: 0xfbbf24, robe: 0x92400e, ...expertArc(20, 10.6) },
 
-      // 5. Tim Metodologi (Sayap Kanan-Atas — Pimpinan di depan + 3 Ahli Metodologi tepat di belakangnya)
+      // 5. Tim Metodologi (Sayap Kanan-Atas — tarjih dengan ushul fiqh)
       { id: 'pimpinan_metodologi', name: 'Ketua Tim Metodologi', role: 'Ketua Dewan Tarjih', color: 0xe879f9, robe: 0x6b21a8, pos: [5.8, 0, -2.4], rotY: -0.72 },
-      { id: 'metodologi_iifa', name: 'Ahli Metodologi IIFA–OKI', role: 'Metodologi IIFA–OKI', color: 0xa855f7, robe: 0x4c1d95, ...expertArc(122, 9.2) },
-      { id: 'metodologi_ushul', name: 'Ahli Metodologi Ushul Ifta\'', role: 'Metodologi Ushul al-Ifta\'', color: 0xc084fc, robe: 0x581c87, ...expertArc(106, 9.2) },
-      { id: 'metodologi_mui', name: 'Ahli Metodologi MUI', role: 'Metodologi MUI', color: 0xd946ef, robe: 0x701a75, ...expertArc(90, 9.2) },
 
-      // 6. Tim Fatwa Kontemporer & Pengukuran (Sayap Kanan-Bawah)
-      { id: 'fatwa_kontemporer', name: 'Ahli Fatwa Kontemporer', role: 'Penelusur Fatwa & Arsip Link', color: 0x22d3ee, robe: 0x164e63, pos: [6.2, 0, 1.2], rotY: -1.0 },
+      // 6. Pembanding Lembaga & Pengukuran (Sayap Kanan-Bawah)
+      { id: 'fatwa_kontemporer', name: 'Ahli Fatwa Kontemporer', role: 'Pembanding Keputusan Lembaga', color: 0x22d3ee, robe: 0x164e63, pos: [6.2, 0, 1.2], rotY: -1.0 },
       { id: 'pengukuran', name: 'Ahli Pengukuran', role: 'Logika Ukur & Ambang Batas', color: 0xfbbf24, robe: 0x713f12, pos: [8.2, 0, 2.3], rotY: -1.08 },
 
       // 7. Barisan Luar — 6 Tim Ahl al-Khibrah × 3 (18 Kursi berkelompok per Tim di Busur R = 15.8)
@@ -896,7 +893,7 @@
     }
 
     AGENTS.forEach(createAgentStation);
-    drawScreen('Zakat Fitrah', 'Siap Musyawarah', 'Pimpinan Musyawarah', 'Ketik topik fiqh di bawah lalu klik "Mulai Musyawarah" untuk menjalankan sidang 48 agent secara langsung.', 0, 12);
+    drawScreen('Zakat Fitrah', 'Siap Musyawarah', 'Pimpinan Musyawarah', 'Ketik topik fiqh di bawah lalu klik "Mulai Musyawarah" untuk menjalankan sidang 45 agent secara langsung.', 0, 12);
 
     // 7. Playback & Live API Integration
     let session = null;

@@ -1,10 +1,10 @@
 #!/usr/bin/env python3
 """Backend server untuk Auditorium Musyawarah Fiqh 3D (32 Agent — 8 Tahap).
 - 1 Pimpinan Musyawarah + 1 Agent Notulis (Podium)
-- 18 Ahl al-Khibrah (6 Bidang termasuk Tim Statistik x [Ahli Pro, Ahli Kontra, Ketua Tim]) berbasis min. 6 PDF jurnal bereputasi Open-Access (bisa dipanggil hingga 2 putaran)
+- 18 Ahl al-Khibrah (6 Bidang termasuk Tim Statistik x [Ahli Pro, Ahli Kontra, Ketua Tim]): 5 bidang berbasis min. 6 PDF jurnal bereputasi Open-Access, sedangkan Tim Statistik berbasis sumber terbuka & data publik terkini (bisa dipanggil hingga 2 putaran)
 - 2 Ahli Dalil (Tafsir & Hadits) + 4 Mazhab (35 Kitab Maktabah Syamilah)
-- 1 Ahli Fatwa Kontemporer (arsip PDF + referensi-link-fatwa.md) + 1 Ahli Pengukuran (Logika Ukur)
-- 4 Dewan Metodologi (Ketua Tim Metodologi hulu-hilir + 3 Ahli Metodologi: IIFA-OKI, Ushul al-Ifta', MUI)
+- 1 Ahli Fatwa Kontemporer (pembanding keputusan lembaga, sesudah tarjih) + 1 Ahli Pengukuran (Logika Ukur)
+- 1 Ketua Tim Metodologi (tarjih dengan kaidah ushul fiqh dari Tim Ushul)
 """
 import base64
 import json
@@ -73,8 +73,11 @@ sys.path.insert(0, AGENT_ROOT)
 sys.path.insert(0, BASE_DIR)
 import cari_fatwa  # noqa: E402
 import cari_jurnal  # noqa: E402
+import cari_statistik  # noqa: E402
 import tim_hadits  # noqa: E402
 import tim_tafsir  # noqa: E402
+import tim_ushul  # noqa: E402
+import pembanding  # noqa: E402
 import pdf_journal  # noqa: E402
 
 HARAKAT_RE = re.compile(r"[\u064B-\u065F\u0670\u0640]")
@@ -441,9 +444,6 @@ AGENT_SKILL_MAP = {
     "hanafi": ("agent-hanafi", "kitab-mazhab-hanafi"),
     "maliki": ("agent-maliki", "kitab-mazhab-maliki"),
     "hanbali": ("agent-hanbali", "kitab-mazhab-hanbali"),
-    "metodologi_ushul": ("agent-metodologi-ushul-ifta", None),
-    "metodologi_iifa": ("agent-metodologi-iifa-oki", None),
-    "metodologi_mui": ("agent-metodologi-mui", None),
     "pimpinan_metodologi": ("agent-pimpinan-metodologi", None),
     "ushul_ketua": ("agent-ushul-ketua", None),
     "notulis": ("agent-notulis", None),
@@ -953,7 +953,7 @@ def run_agy_agent(agent_id: str, stage: str, prompt_body: str, extra_format: str
         logger.exception("Gagal menjalankan agent=%s: %s", agent_id, exc)
         out = f"BUBBLE: Gagal menjalankan {AI_PROVIDER} ({exc})\nDETAIL: {exc}\nCITATION: Error"
 
-    parsed = {"BUBBLE": "", "DETAIL": "", "CITATION": "", "AHLI": "", "QUERY_EN": "", "QUERY_AR": "", "FOLLOWUP_AHLI": "", "FOLLOWUP_Q": "", "STATUS": "", "AYAT": "", "VALID": "", "TAMBAHAN": "", "KLAIM": ""}
+    parsed = {"BUBBLE": "", "DETAIL": "", "CITATION": "", "AHLI": "", "QUERY_EN": "", "QUERY_AR": "", "FOLLOWUP_AHLI": "", "FOLLOWUP_Q": "", "STATUS": "", "AYAT": "", "VALID": "", "TAMBAHAN": "", "KLAIM": "", "KATA": ""}
     for line in out.splitlines():
         s = line.strip()
         for key in parsed:
@@ -981,6 +981,7 @@ def run_agy_agent(agent_id: str, stage: str, prompt_body: str, extra_format: str
         "valid_raw": parsed["VALID"],
         "tambahan_raw": parsed["TAMBAHAN"],
         "klaim_raw": parsed["KLAIM"],
+        "kata_raw": parsed["KATA"],
     }
 
 
@@ -1032,13 +1033,50 @@ def _run_pimpinan_specialist_followup(topic: str, ar_query: str, folder_name: st
     """Panggil 1x agent spesialis terkait untuk melengkapi data/rujukan atas arahan Ketua Tim Metodologi."""
     results = []
 
+    def _call_team(aid: str):
+        # Tafsir & Hadits wajib lewat alur tim: Ketua menunjuk, kode mengambil teks, Ketua memvalidasi
+        modul = {"tafsir": tim_tafsir, "hadits": tim_hadits}[aid]
+        folder_path = os.path.join(WORKSPACE_ROOT, "hasil", folder_name)
+
+        def emit_lanjutan(event):
+            target = event.get("step", event)
+            if "stage" in target:
+                target = {**target, "stage": f"Tindak Lanjut — {target['stage']}"}
+                event = {**event, "step": target} if "step" in event else target
+            emit(event)
+
+        res = modul.jalankan(
+            f"{topic}\nPertanyaan Ketua Tim Metodologi yang harus dijawab: {question}",
+            "Tindak lanjut setelah peninjauan artikel.",
+            folder_path, folder_name, run_agy_agent, emit_lanjutan, sub="tindak-lanjut",
+        )
+        emit_lanjutan({"type": "result", "step": res})
+        return f"- {aid}: {res['detail']} ({res['citation']})"
+
+    def _call_comparator():
+        # Sama seperti tahap 7B: tanpa dokumen resmi yang membahas topik, tidak ada yang diteruskan
+        folder_path = os.path.join(WORKSPACE_ROOT, "hasil", folder_name)
+        try:
+            with open(os.path.join(folder_path, "referensi-fatwa", "referensi-link-fatwa.md"), encoding="utf-8") as f:
+                arsip = f.read()
+        except OSError:
+            arsip = "Tidak ada hasil penelusuran."
+        res = pembanding.jalankan(topic, question, arsip, folder_path, folder_name, run_agy_agent, emit)
+        return f"- Pembanding Keputusan Lembaga: {res['detail']} ({res['citation']})" if res else ""
+
     def _call_one(aid: str):
+        if aid == "fatwa_kontemporer":
+            return _call_comparator()
+        if aid in ("tafsir", "hadits"):
+            return _call_team(aid)
         stage_lbl = f"Tindak Lanjut Ahli — {aid}"
         emit({"type": "thinking", "agentId": aid, "stage": stage_lbl, "bubble": f"Menjawab klarifikasi Ketua Tim Metodologi: {question[:70]}..."})
         kitab_cat = AGENT_SKILL_MAP[aid][1]
         kitab_ctx = ""
         if kitab_cat and kitab_cat.startswith("kitab-"):
-            kitab_ctx = f"\n\nHasil pencarian kitab terkait (`{kitab_cat}`):\n{run_kitab_search(kitab_cat, ar_query or topic)}"
+            hits = search_category_db(kitab_cat, ar_query or topic, 4)
+            found = "\n".join(f"- {h['kitab']} ({h['page']} | {h['file']}): {h['excerpt']}" for h in hits) or "Tidak ada cuplikan langsung di DB."
+            kitab_ctx = f"\n\nHasil pencarian kitab terkait (`{kitab_cat}`):\n{found}"
         res = run_agy_agent(
             aid,
             stage_lbl,
@@ -1054,7 +1092,8 @@ def _run_pimpinan_specialist_followup(topic: str, ar_query: str, folder_name: st
 
     with ThreadPoolExecutor(max_workers=max(1, len(agent_ids))) as ex:
         for txt in ex.map(_call_one, agent_ids):
-            results.append(txt)
+            if txt:
+                results.append(txt)
     return "\n".join(results)
 
 
@@ -1109,7 +1148,7 @@ def stream_agy_musyawarah(topic: str, explicit_ar: str, emit):
         "pimpinan_metodologi",
         "2. Protokol Metodologi Awal (Ketua Tim Metodologi)",
         (
-            f"Sebagai Ketua Tim Metodologi (mengacu pada dokumen resmi di `metodologi/01_iifa-oki/sumber-resmi/`, `metodologi/02_ushul-ifta/sumber-resmi/`, dan `metodologi/03_mui/sumber-resmi/`), "
+            f"Sebagai Ketua Tim Metodologi (metodologi sidang ini adalah kaidah ushul fiqh; JANGAN merujuk atau menyebut metodologi lembaga mana pun), "
             f"tetapkan PROTOKOL METODOLOGI SIDANG sebelum para ahli menelaah topik \"{topic}\" ({ar_query}):\n"
             f"Rumusan Pimpinan Musyawarah: {pimp_res['detail']}\n"
             f"Panel Ahli yang ditunjuk: {appointed_labels}\n\n"
@@ -1130,27 +1169,57 @@ def stream_agy_musyawarah(topic: str, explicit_ar: str, emit):
             pro_id = f"ahli_{code}_pro"
             kon_id = f"ahli_{code}_kontra"
             lead_id = f"ahli_{code}_pimpinan"
+            is_open_stats = (code == "statistik")
 
-            emit({"type": "thinking", "agentId": pro_id, "stage": f"3. Panel {label} (Putaran 1) — Ahli Pro", "bubble": f"Mengunduh min. 6 jurnal bereputasi ({query_en})..."})
-            emit({"type": "thinking", "agentId": kon_id, "stage": f"3. Panel {label} (Putaran 1) — Ahli Kontra", "bubble": f"Menyiapkan telaah risiko dari 6 jurnal bereputasi..."})
+            if is_open_stats:
+                stat_dir = os.path.join(folder_path, "referensi-statistik")
+                emit({"type": "thinking", "agentId": pro_id, "stage": f"3. Panel {label} (Putaran 1) — Ahli Pro", "bubble": f"Mengumpulkan data statistik dari sumber terbuka terkini ({topic[:50]})..."})
+                emit({"type": "thinking", "agentId": kon_id, "stage": f"3. Panel {label} (Putaran 1) — Ahli Kontra", "bubble": "Menyiapkan telaah risiko & bias data dari sumber terbuka terkini..."})
 
-            journals = cari_jurnal.search_and_download_journals(
-                f"{query_en} {domain_kw}".strip(), dest_dir=ref_dir, domain=jdomain, limit=6, prefix=code
-            )
-            if len(journals) < 6:
-                more = cari_jurnal.search_and_download_journals(
-                    query_en, dest_dir=ref_dir, domain=jdomain, limit=6 - len(journals), prefix=code
+                open_sources = cari_statistik.search_open_sources(
+                    f"{topic} {query_en}".strip(), dest_dir=stat_dir, limit=8, prefix="stat"
                 )
-                journals.extend(more)
-
-            if journals:
-                j_ctx = "\n".join(
-                    f"- [{j['tier']} | ISSN {j['issn']} | PDF: hasil/{folder_name}/referensi-jurnal/{j['local_file']} ({j['size_kb']} KB) | FULL TEXT ({j.get('full_text_pages', 0)} hlm, {j.get('full_text_chars', 0)} karakter): hasil/{folder_name}/referensi-jurnal/{j.get('full_text_file', '')}] {j['authors']} ({j['year']}). {j['title']} {j['journal']}. {j['url']}"
-                    for j in journals
+                if open_sources:
+                    j_ctx = "\n".join(
+                        f"- [{s['source']} | File lokal: hasil/{folder_name}/referensi-statistik/{s['text_file']} ({s['chars']} karakter)] {s['title']} | URL: {s['url']}"
+                        for s in open_sources
+                    )
+                else:
+                    j_ctx = "Belum ada arsip otomatis; gunakan pencarian sumber terbuka (BPS, BI, OJK, Kemenkes, World Bank, WHO, Our World in Data, laporan resmi publik)."
+                panel_journals_ctx[code] = j_ctx
+                source_intro = (
+                    f"Berikut kumpulan **sumber terbuka & data statistik terkini** (tanpa perlu jurnal akademik) yang telah dihimpun di `hasil/{folder_name}/referensi-statistik/`:\n{j_ctx}\n\n"
+                )
+                source_rule = (
+                    f"ATURAN WAJIB: Gunakan **sumber terbuka terkini** (baca file `.txt` di `hasil/{folder_name}/referensi-statistik/` dan/atau lengkapi dengan pencarian web ke portal resmi seperti BPS, BI, OJK, Kemenkes, data.go.id, World Bank, WHO, Our World in Data, atau laporan publik terverifikasi) — TIDAK PERLU merujuk jurnal ilmiah. Cantumkan Nama Lembaga/Sumber, Tahun/Tanggal Data, Judul Laporan/Dataset, dan URL secara jujur."
                 )
             else:
-                j_ctx = "Tidak ditemukan PDF jurnal bereputasi Open-Access yang dapat diunduh."
-            panel_journals_ctx[code] = j_ctx
+                emit({"type": "thinking", "agentId": pro_id, "stage": f"3. Panel {label} (Putaran 1) — Ahli Pro", "bubble": f"Mengunduh min. 6 jurnal bereputasi ({query_en})..."})
+                emit({"type": "thinking", "agentId": kon_id, "stage": f"3. Panel {label} (Putaran 1) — Ahli Kontra", "bubble": f"Menyiapkan telaah risiko dari 6 jurnal bereputasi..."})
+
+                journals = cari_jurnal.search_and_download_journals(
+                    f"{query_en} {domain_kw}".strip(), dest_dir=ref_dir, domain=jdomain, limit=6, prefix=code
+                )
+                if len(journals) < 6:
+                    more = cari_jurnal.search_and_download_journals(
+                        query_en, dest_dir=ref_dir, domain=jdomain, limit=6 - len(journals), prefix=code
+                    )
+                    journals.extend(more)
+
+                if journals:
+                    j_ctx = "\n".join(
+                        f"- [{j['tier']} | ISSN {j['issn']} | PDF: hasil/{folder_name}/referensi-jurnal/{j['local_file']} ({j['size_kb']} KB) | FULL TEXT ({j.get('full_text_pages', 0)} hlm, {j.get('full_text_chars', 0)} karakter): hasil/{folder_name}/referensi-jurnal/{j.get('full_text_file', '')}] {j['authors']} ({j['year']}). {j['title']} {j['journal']}. {j['url']}"
+                        for j in journals
+                    )
+                else:
+                    j_ctx = "Tidak ditemukan PDF jurnal bereputasi Open-Access yang dapat diunduh."
+                panel_journals_ctx[code] = j_ctx
+                source_intro = (
+                    f"Berikut kumpulan jurnal bereputasi (minimal 6 bila tersedia, prioritas internasional/Scopus lalu Indonesia) yang SUDAH DIUNDUH PDF-nya beserta EKSTRAK FULL TEXT seluruh halamannya (`.txt`) di `hasil/{folder_name}/referensi-jurnal/`:\n{j_ctx}\n\n"
+                )
+                source_rule = (
+                    f"ATURAN WAJIB: BACA SELURUH ISI FILE FULL TEXT (`.txt`) dari setiap jurnal di atas secara utuh (termasuk Abstract, Methods, Results, Tabel, angka N/M/SD/p, Discussion, dan Conclusion) menggunakan tool baca file Anda. Jawab pertanyaan protokol metodologi secara mendalam berbasis isi penuh jurnal, dan hanya rujuk jurnal yang berhasil diunduh di atas (sertakan Penulis, Tahun, Jurnal, ISSN, DOI/URL, dan nama file lokal `referensi-jurnal/...pdf`)."
+                )
 
             def run_side(aid, side_label, focus_instruction):
                 res = run_agy_agent(
@@ -1159,21 +1228,30 @@ def stream_agy_musyawarah(topic: str, explicit_ar: str, emit):
                     (
                         f"Topik: \"{topic}\". Peran Anda: {side_label} bidang {label}.\n"
                         f"Protokol & Pertanyaan Kunci dari Ketua Tim Metodologi:\n{protocol_res['detail']}\n\n"
-                        f"Berikut kumpulan jurnal bereputasi (minimal 6 bila tersedia, prioritas internasional/Scopus lalu Indonesia) yang SUDAH DIUNDUH PDF-nya beserta EKSTRAK FULL TEXT seluruh halamannya (`.txt`) di `hasil/{folder_name}/referensi-jurnal/`:\n{j_ctx}\n\n"
+                        f"{source_intro}"
                         f"{focus_instruction}\n"
-                        f"ATURAN WAJIB: BACA SELURUH ISI FILE FULL TEXT (`.txt`) dari setiap jurnal di atas secara utuh (termasuk Abstract, Methods, Results, Tabel, angka N/M/SD/p, Discussion, dan Conclusion) menggunakan tool baca file Anda. Jawab pertanyaan protokol metodologi secara mendalam berbasis isi penuh jurnal, dan hanya rujuk jurnal yang berhasil diunduh di atas (sertakan Penulis, Tahun, Jurnal, ISSN, DOI/URL, dan nama file lokal `referensi-jurnal/...pdf`)."
+                        f"{source_rule}"
                     ),
                 )
                 emit({"type": "result", "step": res})
                 return res
 
             with ThreadPoolExecutor(max_workers=2) as sub_ex:
-                f_pro = sub_ex.submit(run_side, pro_id, "Ahli Pro (Manfaat)", "Gali seluruh sisi manfaat, peluang, keunggulan, atau dukungan data positif dari jurnal-jurnal di atas.")
-                f_kon = sub_ex.submit(run_side, kon_id, "Ahli Kontra (Risiko)", "Gali seluruh sisi risiko, bahaya, kelemahan, keterbatasan metodologis, atau mudarat dari jurnal-jurnal di atas.")
+                if is_open_stats:
+                    f_pro = sub_ex.submit(run_side, pro_id, "Ahli Pro (Manfaat)", "Gali seluruh sisi manfaat, peluang, keunggulan, atau dukungan data kuantitatif positif dari sumber terbuka terkini di atas.")
+                    f_kon = sub_ex.submit(run_side, kon_id, "Ahli Kontra (Risiko)", "Gali seluruh sisi risiko, bahaya, kelemahan, kesenjangan cakupan, keterbatasan data, atau mudarat dari sumber terbuka terkini di atas.")
+                else:
+                    f_pro = sub_ex.submit(run_side, pro_id, "Ahli Pro (Manfaat)", "Gali seluruh sisi manfaat, peluang, keunggulan, atau dukungan data positif dari jurnal-jurnal di atas.")
+                    f_kon = sub_ex.submit(run_side, kon_id, "Ahli Kontra (Risiko)", "Gali seluruh sisi risiko, bahaya, kelemahan, keterbatasan metodologis, atau mudarat dari jurnal-jurnal di atas.")
                 res_pro = f_pro.result()
                 res_kon = f_kon.result()
 
-            emit({"type": "thinking", "agentId": lead_id, "stage": f"3. Panel {label} (Putaran 1) — Ketua Tim", "bubble": "Menimbang bukti jurnal Pro vs Kontra secara objektif..."})
+            lead_bubble = (
+                "Menimbang bukti statistik sumber terbuka Pro vs Kontra secara objektif..."
+                if is_open_stats
+                else "Menimbang bukti jurnal Pro vs Kontra secara objektif..."
+            )
+            emit({"type": "thinking", "agentId": lead_id, "stage": f"3. Panel {label} (Putaran 1) — Ketua Tim", "bubble": lead_bubble})
             res_lead = run_agy_agent(
                 lead_id,
                 f"3. Panel {label} (Putaran 1) — Ketua Tim",
@@ -1240,77 +1318,20 @@ def stream_agy_musyawarah(topic: str, explicit_ar: str, emit):
             mazhab_results[res["agentId"]] = res
             emit({"type": "result", "step": res})
 
-    dalil_ctx = "\n".join(f"- {k}: {v['detail']} ({v['citation']})" for k, v in dalil_results.items())
+    dalil_ctx = "\n".join(f"- {k}: {v['detail']} ({v['citation']})" for k, v in dalil_results.items()
+                          if v["detail"] not in (tim_tafsir.TIDAK_ADA, tim_hadits.TIDAK_ADA))
     mazhab_ctx = "\n".join(f"- {k}: {v['detail']} ({v['citation']})" for k, v in mazhab_results.items())
 
-    # Tahap 5B (Paralel): Tim Ushul Fiqh (4 Spesialis Kitab Ushul -> Ketua Tim Ushul Fiqh tanpa pegang kitab)
-    for uid, _, ulabel, _ in USHUL_KITAB_SPECS:
-        emit({"type": "thinking", "agentId": uid, "stage": f"5B. Ushul Fiqh — {ulabel}", "bubble": f"Mengkaji {ulabel}..."})
-
-    ushul_book_results = {}
-
-    def run_ushul_book(uid, ulabel, ukitab):
-        hits = search_category_db("kitab-ushul-fiqh", ar_query, 4, kitab_filter=ukitab)
-        ctx = "\n".join(f"- {h['kitab']} ({h['page']} | {h['file']}): {h['excerpt']}" for h in hits) or f"Tidak ada cuplikan langsung untuk '{ar_query}' di {ulabel}."
-        return run_agy_agent(
-            uid,
-            f"5B. Ushul Fiqh — {ulabel}",
-            (
-                f"Topik: \"{topic}\" ({ar_query}).\n"
-                f"Anda adalah spesialis eksklusif kitab **{ulabel}**.\n"
-                f"Dalil Pokok:\n{dalil_ctx}\n\n"
-                f"Hasil pencarian khusus pada `{ukitab}`:\n{ctx}\n\n"
-                f"Analisis kaidah ushul/maqashid/qiyas/qawa'id yang paling relevan dari kitab Anda. WAJIB salin TEKS ARAB ASLI (ibarat kitab secara verbatim, 1-3 kalimat kunci) persis dari cuplikan di atas disertai terjemahan bahasa Indonesianya, Juz, dan halaman — DILARANG mengarang teks Arab."
-            ),
-        )
-
-    with ThreadPoolExecutor(max_workers=4) as ex:
-        fut_u = {ex.submit(run_ushul_book, uid, ulabel, ukitab): (uid, ulabel) for uid, _, ulabel, ukitab in USHUL_KITAB_SPECS}
-        for fut in as_completed(fut_u):
-            uid, ulabel = fut_u[fut]
-            res_u = fut.result()
-            ushul_book_results[ulabel] = res_u
-            emit({"type": "result", "step": res_u})
-
-    emit({"type": "thinking", "agentId": "ushul_ketua", "stage": "5B. Sintesis Ketua Tim Ushul Fiqh", "bubble": "Mensintesis 4 kitab Ushul Fiqh (Al-Risalah, Raudhah, Muwafaqat, Qawa'id)..."})
-    ushul_books_ctx = "\n\n".join(
-        f"### {ulabel}\n{res_u['detail']} ({res_u['citation']})"
-        for ulabel, res_u in ushul_book_results.items()
-    )
-    ushul_res = run_agy_agent(
-        "ushul_ketua",
-        "5B. Sintesis Ketua Tim Ushul Fiqh",
-        (
-            f"Topik: \"{topic}\" ({ar_query}).\n"
-            f"Sebagai Ketua Tim Ushul Fiqh (tanpa memegang kitab khusus), sintesiskan laporan dari 4 Spesialis Kitab Ushul Fiqh berikut:\n\n{ushul_books_ctx}\n\n"
-            f"Rumuskan kerangka istinbath ushuli yang terpadu (dilalah lafaz, qiyas/'illah, maqashid al-syari'ah, dan qawa'id fiqhiyyah) serta pertahankan kutipan teks Arab asli (verbatim) terkuat beserta terjemahannya."
-        ),
+    # Tahap 5B: Tim Ushul Fiqh (lihat tim_ushul.py) sebagai metodologi istinbath
+    ushul_res = tim_ushul.jalankan(
+        topic,
+        f"Dalil Pokok:\n{dalil_ctx or '-'}\n\nPendapat 4 Mazhab:\n{mazhab_ctx}\n\nFakta Panel Ahli:\n{expert_ctx}",
+        folder_path, folder_name, run_agy_agent, emit,
     )
     emit({"type": "result", "step": ushul_res})
 
-    # Tahap 6 (Paralel): Ahli Fatwa Kontemporer (arsip PDF + referensi-link-fatwa.md) & Ahli Pengukuran (Logika Ukur)
-    emit({"type": "thinking", "agentId": "fatwa_kontemporer", "stage": "6. Penelusuran Fatwa Kontemporer", "bubble": "Menelusuri arsip IIFA 2024 & fatwa resmi (PDF / referensi-link-fatwa.md)..."})
+    # Tahap 6: Ahli Pengukuran (Logika Ukur)
     emit({"type": "thinking", "agentId": "pengukuran", "stage": "6. Logika Ukur & Audit Ambang Batas", "bubble": "Memetakan ambang batas hukum & memeriksa kecukupan satuan ukuran..."})
-
-    def run_fatwa_kontemporer():
-        archive = cari_fatwa.search_and_archive_fatwas(topic, query_en, fatwa_dir)
-        fatwa_md = ""
-        try:
-            fatwa_md = open(archive["md_path"], "r", encoding="utf-8").read()
-        except Exception:
-            fatwa_md = "Arsip fatwa kosong."
-        res = run_agy_agent(
-            "fatwa_kontemporer",
-            "6. Penelusuran Fatwa Kontemporer",
-            (
-                f"Topik: \"{topic}\" ({ar_query}).\n"
-                f"Berikut hasil penelusuran & pengarsipan fatwa resmi yang sudah tersimpan di `hasil/{folder_name}/referensi-fatwa/referensi-link-fatwa.md`:\n\n{fatwa_md}\n\n"
-                f"Petakan fatwa/qarar kontemporer yang SUDAH ADA (lembaga, nomor/tahun, amar hukum, dan rujukan file/link terverifikasi di atas). "
-                f"DILARANG mengarang nomor fatwa atau link. Bila belum ada fatwa spesifik untuk kasus ini, nyatakan secara jujur."
-            ),
-        )
-        emit({"type": "result", "step": res})
-        return res
 
     def run_pengukuran_awal():
         res = run_agy_agent(
@@ -1334,11 +1355,7 @@ def stream_agy_musyawarah(topic: str, explicit_ar: str, emit):
         emit({"type": "result", "step": res})
         return res
 
-    with ThreadPoolExecutor(max_workers=2) as ex:
-        f_fatwa = ex.submit(run_fatwa_kontemporer)
-        f_ukur = ex.submit(run_pengukuran_awal)
-        fatwa_res = f_fatwa.result()
-        ukur_res = f_ukur.result()
+    ukur_res = run_pengukuran_awal()
 
     # Tahap 6B (Putaran ke-2 Ahli bila masih ada informasi/satuan yang dibutuhkan)
     followup_codes = parse_appointed_experts(ukur_res.get("followup_ahli", ""))
@@ -1349,23 +1366,47 @@ def stream_agy_musyawarah(topic: str, explicit_ar: str, emit):
         def run_expert_round2(code):
             label, _, jdomain, domain_kw = EXPERT_DOMAINS[code]
             lead_id = f"ahli_{code}_pimpinan"
+            is_open_stats = (code == "statistik")
             emit({"type": "thinking", "agentId": lead_id, "stage": f"6B. Panel {label} (Putaran 2 — Klarifikasi)", "bubble": f"Menjawab pertanyaan lanjutan Ahli Pengukuran: {followup_q[:70]}..."})
 
             j_ctx = panel_journals_ctx.get(code, "")
-            # Unduh jurnal tambahan khusus untuk pertanyaan lanjutan bila perlu
-            extra_j = cari_jurnal.search_and_download_journals(
-                f"{query_en} {domain_kw} {followup_q[:60]}".strip(),
-                dest_dir=ref_dir,
-                domain=jdomain,
-                limit=3,
-                prefix=f"{code}_r2",
-            )
-            if extra_j:
-                extra_txt = "\n".join(
-                    f"- [{j['tier']} | ISSN {j['issn']} | PDF: hasil/{folder_name}/referensi-jurnal/{j['local_file']} ({j['size_kb']} KB) | FULL TEXT ({j.get('full_text_pages', 0)} hlm, {j.get('full_text_chars', 0)} karakter): hasil/{folder_name}/referensi-jurnal/{j.get('full_text_file', '')}] {j['authors']} ({j['year']}). {j['title']} {j['journal']}. {j['url']}"
-                    for j in extra_j
+            if is_open_stats:
+                stat_dir = os.path.join(folder_path, "referensi-statistik")
+                extra_s = cari_statistik.search_open_sources(
+                    f"{topic} {followup_q[:60]}".strip(),
+                    dest_dir=stat_dir,
+                    limit=4,
+                    prefix=f"{code}_r2",
                 )
-                j_ctx = (j_ctx + "\n" + extra_txt).strip()
+                if extra_s:
+                    extra_txt = "\n".join(
+                        f"- [{s['source']} | File lokal: hasil/{folder_name}/referensi-statistik/{s['text_file']} ({s['chars']} karakter)] {s['title']} | URL: {s['url']}"
+                        for s in extra_s
+                    )
+                    j_ctx = (j_ctx + "\n" + extra_txt).strip()
+                r2_sources_block = (
+                    f"Sumber terbuka & data statistik terkini di `hasil/{folder_name}/referensi-statistik/`:\n{j_ctx or 'Gunakan data sumber terbuka terkini dari Putaran 1 atau pencarian web resmi.'}\n\n"
+                    f"Gunakan data sumber terbuka terkini (BPS, BI, OJK, Kemenkes, data.go.id, World Bank, WHO, Our World in Data, dll.) tanpa perlu jurnal akademik, lalu jawab secara presisi dengan angka, takaran, satuan, atau parameter konkret beserta URL sumbernya."
+                )
+            else:
+                # Unduh jurnal tambahan khusus untuk pertanyaan lanjutan bila perlu
+                extra_j = cari_jurnal.search_and_download_journals(
+                    f"{query_en} {domain_kw} {followup_q[:60]}".strip(),
+                    dest_dir=ref_dir,
+                    domain=jdomain,
+                    limit=3,
+                    prefix=f"{code}_r2",
+                )
+                if extra_j:
+                    extra_txt = "\n".join(
+                        f"- [{j['tier']} | ISSN {j['issn']} | PDF: hasil/{folder_name}/referensi-jurnal/{j['local_file']} ({j['size_kb']} KB) | FULL TEXT ({j.get('full_text_pages', 0)} hlm, {j.get('full_text_chars', 0)} karakter): hasil/{folder_name}/referensi-jurnal/{j.get('full_text_file', '')}] {j['authors']} ({j['year']}). {j['title']} {j['journal']}. {j['url']}"
+                        for j in extra_j
+                    )
+                    j_ctx = (j_ctx + "\n" + extra_txt).strip()
+                r2_sources_block = (
+                    f"Jurnal PDF bereputasi beserta FULL TEXT (`.txt`) seluruh halamannya yang tersedia di `hasil/{folder_name}/referensi-jurnal/`:\n{j_ctx or 'Gunakan data terverifikasi dari jurnal Putaran 1.'}\n\n"
+                    f"WAJIB baca file FULL TEXT (`.txt`) jurnal yang relevan secara utuh menggunakan tool baca file Anda, lalu jawab secara presisi dengan angka, takaran, satuan, atau parameter konkret dari jurnal."
+                )
 
             res_r2 = run_agy_agent(
                 lead_id,
@@ -1373,8 +1414,7 @@ def stream_agy_musyawarah(topic: str, explicit_ar: str, emit):
                 (
                     f"Topik: \"{topic}\". Anda dipanggil kembali pada PUTARAN KE-2 sebagai Ketua Tim Ahli {label}.\n"
                     f"Pertanyaan lanjutan yang perlu diklarifikasi agar batasan/ukuran hukum menjadi jelas:\n{followup_q}\n\n"
-                    f"Jurnal PDF bereputasi beserta FULL TEXT (`.txt`) seluruh halamannya yang tersedia di `hasil/{folder_name}/referensi-jurnal/`:\n{j_ctx or 'Gunakan data terverifikasi dari jurnal Putaran 1.'}\n\n"
-                    f"WAJIB baca file FULL TEXT (`.txt`) jurnal yang relevan secara utuh menggunakan tool baca file Anda, lalu jawab secara presisi dengan angka, takaran, satuan, atau parameter konkret dari jurnal."
+                    f"{r2_sources_block}"
                 ),
             )
             emit({"type": "result", "step": res_r2})
@@ -1408,47 +1448,50 @@ def stream_agy_musyawarah(topic: str, explicit_ar: str, emit):
         f"Fakta Panel Ahl al-Khibrah (Putaran 1 & Klarifikasi Putaran 2 bila ada):\n{expert_ctx}\n\n"
         f"Dalil Pokok:\n{dalil_ctx}\n\n"
         f"Pendapat 4 Mazhab:\n{mazhab_ctx}\n\n"
-        f"Analisis Tim Ushul Fiqh (Al-Risalah, Raudhah al-Nazhir, Al-Muwafaqat, Al-Qawa'id):\n{ushul_res['detail']} ({ushul_res['citation']})\n\n"
-        f"Tinjauan Fatwa Kontemporer yang Sudah Ada (`referensi-fatwa/referensi-link-fatwa.md`):\n{fatwa_res['detail']} ({fatwa_res['citation']})\n\n"
-        f"Operasionalisasi Pengukuran & Batasan Konkret (Ahli Pengukuran):\n{ukur_res['detail']} ({ukur_res['citation']})"
+        + (f"Analisis Tim Ushul Fiqh:\n{ushul_res['detail']} ({ushul_res['citation']})\n\n" if ushul_res["detail"] != tim_ushul.TIDAK_ADA else "")
+        + f"Operasionalisasi Pengukuran & Batasan Konkret (Ahli Pengukuran):\n{ukur_res['detail']} ({ukur_res['citation']})"
     )
 
-    # Tahap 7 (Paralel -> Sintesis): Sidang Akhir Dewan Metodologi (3 Ahli Metodologi -> Ketua Tim Metodologi)
-    met_specs = [
-        ("metodologi_iifa", "7. Sidang Akhir Metodologi — IIFA OKI"),
-        ("metodologi_ushul", "7. Sidang Akhir Metodologi — Ushul al-Ifta'"),
-        ("metodologi_mui", "7. Sidang Akhir Metodologi — MUI"),
-    ]
-    for aid, stg in met_specs:
-        emit({"type": "thinking", "agentId": aid, "stage": stg, "bubble": "Menganalisis seluruh bukti, fatwa kontemporer & logika ukur..."})
-
-    met_results = {}
-    with ThreadPoolExecutor(max_workers=3) as ex:
-        futs = {
-            ex.submit(
-                run_agy_agent,
-                aid,
-                stg,
-                f"Analisis seluruh hasil musyawarah berikut (termasuk fakta Panel Ahli, Dalil, 4 Mazhab, Preseden Fatwa Kontemporer, dan hasil Ahli Pengukuran) menggunakan metodologi pada SKILL.md & dokumen resmi `sumber-resmi/` Anda, lalu rumuskan KESIMPULAN HUKUM (Qarar / Tarjih / Rekomendasi Fatwa) Anda sendiri:\n\n{summary_ctx}",
-            ): aid
-            for aid, stg in met_specs
-        }
-        for fut in as_completed(futs):
-            res = fut.result()
-            met_results[res["agentId"]] = res
-            emit({"type": "result", "step": res})
-
-    emit({"type": "thinking", "agentId": "pimpinan_metodologi", "stage": "7. Tarjih Final (Ketua Tim Metodologi)", "bubble": "Mensintesis 3 Ahli Metodologi & mengetok Tarjih Final terukur..."})
-    met_ctx = "\n".join(f"- {k}: {v['detail']} ({v['citation']})" for k, v in met_results.items())
+    # Tahap 7: Tarjih oleh Ketua Tim Metodologi dengan kaidah ushul fiqh
+    emit({"type": "thinking", "agentId": "pimpinan_metodologi", "stage": "7. Tarjih Final (Ketua Tim Metodologi)", "bubble": "Menimbang dalil, mazhab, dan fakta dengan kaidah ushul fiqh..."})
     pimp_met_res = run_agy_agent(
         "pimpinan_metodologi",
         "7. Tarjih Final (Ketua Tim Metodologi)",
         (
-            f"Sebagai Ketua Tim Metodologi (Ketua Dewan Metodologi), telaah ketiga analisis Ahli Metodologi berikut untuk topik \"{topic}\", petakan titik temu (ittifaq) dan titik beda (ikhtilaf), padukan dengan preseden Fatwa Kontemporer serta batasan konkret dari Ahli Pengukuran, lalu tetapkan TARJIH FINAL (Qarar Jami') yang tegas dan terukur:\n\n"
-            f"{met_ctx}\n\nKonteks Musyawarah Lengkap:\n{summary_ctx}"
+            f"Sebagai Ketua Tim Metodologi, tetapkan TARJIH FINAL untuk topik \"{topic}\". Metodologinya adalah kaidah ushul fiqh dari analisis Tim Ushul "
+            f"dan teks kitabnya (`hasil/{folder_name}/tim-ushul/keluaran.md`). Petakan titik temu dan titik beda mazhab, jelaskan wajh al-tarjih dari dalil ke hukum, "
+            f"gunakan fakta ahli dan hasil pengukuran, lalu rumuskan kesimpulan hukum beserta dawabit-nya. DILARANG mengatasnamakan atau menyebut metodologi maupun sikap lembaga mana pun. "
+            f"Bila dasar suatu bagian belum cukup, nyatakan belum dapat ditetapkan.\n\nKonteks Musyawarah Lengkap:\n{summary_ctx}"
         ),
+        effort="medium",
     )
     emit({"type": "result", "step": pimp_met_res})
+
+    # Tahap 7B: perbandingan dengan keputusan lembaga (sesudah tarjih)
+    archive = cari_fatwa.search_and_archive_fatwas(topic, query_en, fatwa_dir)
+    try:
+        with open(archive["md_path"], "r", encoding="utf-8") as f:
+            fatwa_md = f.read()
+    except OSError:
+        fatwa_md = "Tidak ada hasil penelusuran."
+    banding = pembanding.jalankan(topic, pimp_met_res["detail"], fatwa_md, folder_path, folder_name, run_agy_agent, emit)
+
+    # Tahap 7C: bila ada perbedaan penting, tarjih ditinjau sekali lagi terhadap dalil
+    if banding and banding["status"] == "BEDA":
+        emit({"type": "thinking", "agentId": "pimpinan_metodologi", "stage": "7C. Tinjau Ulang Tarjih", "bubble": "Memeriksa ulang dalil pada titik yang berbeda..."})
+        pimp_met_res = run_agy_agent(
+            "pimpinan_metodologi",
+            "7C. Tinjau Ulang Tarjih",
+            (
+                f"Topik: \"{topic}\". Tarjih Anda berbeda pada hal penting dengan pembanding berikut:\n{banding['detail']} ({banding['citation']})\n\n"
+                f"Periksa ulang dalil dan kaidah ushul pada titik yang berbeda. Ubah tarjih HANYA bila dalil atau faktanya memang menuntut, bukan karena nama lembaga. "
+                f"DETAIL harus berisi TARJIH FINAL yang lengkap (dipertahankan atau diperbaiki), tanpa menyebut lembaga.\n\n"
+                f"Tarjih sebelumnya:\n{pimp_met_res['detail']}\n\nKonteks Musyawarah:\n{summary_ctx}"
+            ),
+            effort="medium",
+        )
+        emit({"type": "result", "step": pimp_met_res})
+    banding_ctx = (f"\n\nPembanding Keputusan Lembaga (dari dokumen resmi yang dibaca):\n{banding['detail']} ({banding['citation']})" if banding else "")
 
     # Tahap 8: Agent Notulis — Menyusun Artikel Jurnal IMRaD + APA 7th Edition
     emit({"type": "thinking", "agentId": "notulis", "stage": "8. Penyusunan Artikel Jurnal Final", "bubble": f"Menyusun artikel jurnal IMRaD (APA 7th) ke hasil/{folder_name}/{slug}.md..."})
@@ -1458,11 +1501,14 @@ def stream_agy_musyawarah(topic: str, explicit_ar: str, emit):
         (
             f"Susun ARTIKEL JURNAL ILMU SYARIAH siap terbit yang tenang, mengalir, mendalam, dan netral untuk topik \"{topic}\". "
             f"WAJIB: (1) JANGAN gunakan BAB I–VI, JANGAN gunakan garis pemisah `---`, JANGAN buat matriks pengulangan 4 mazhab, JANGAN sebut istilah internal ('Sistem 32 Agent', 'Nomor Risalah', 'Pro/Kontra/Pimpinan Ahli/Ketua Tim', 'Putaran 1/2'), dan DILARANG KERAS menggunakan Em-Dash (`—`) — gunakan koma atau tanda kurung; "
-            f"(2) Struktur utama WAJIB mengikuti pola IMRaD: Judul (1 bahasa Indonesia), Abstrak & Kata Kunci, Abstract (diawali judul Inggris) & Keywords, Pendahuluan, Metode Penelitian, Hasil dan Pembahasan (memuat Tinjauan Fakta Ilmiah, Landasan Dalil Al-Qurʾān & Hadits, Perbandingan Empat Mazhab, Tinjauan Fatwa Kontemporer, Operasionalisasi Pengukuran dan Batasan Hukum, serta Analisis Lintas Metodologi dan Tarjih Final), Kesimpulan, Daftar Pustaka; seluruh heading memakai Title Case APA 7th; terapkan aturan italics (istilah asing/kitab miring; serapan baku KBBI & 'et al.' tegak), Koma Oxford, titik/koma di dalam tanda kutip penutup, en-dash (`–`) untuk rentang, serta Unicode `ʿ` (ain) dan `ʾ` (hamzah); "
+            f"(2) Struktur utama WAJIB mengikuti pola IMRaD: Judul (1 bahasa Indonesia), Abstrak & Kata Kunci, Abstract (diawali judul Inggris) & Keywords, Pendahuluan, Metode Penelitian, Hasil dan Pembahasan (memuat Tinjauan Fakta Ilmiah, Landasan Dalil Al-Qurʾān & Hadits, Perbandingan Empat Mazhab, Perbandingan Keputusan Lembaga HANYA bila bahan memuat 'Pembanding Keputusan Lembaga', Operasionalisasi Pengukuran dan Batasan Hukum, serta Analisis Ushul Fiqh dan Tarjih Final), Kesimpulan, Daftar Pustaka; seluruh heading memakai Title Case APA 7th; terapkan aturan italics (istilah asing/kitab miring; serapan baku KBBI & 'et al.' tegak), Koma Oxford, titik/koma di dalam tanda kutip penutup, en-dash (`–`) untuk rentang, serta Unicode `ʿ` (ain) dan `ʾ` (hamzah); "
             f"(3) WAJIB KUTIPAN TEKS ASLI KITAB: Setiap dalil Al-Qurʾān, Hadits, Tafsir, dan rujukan 4 Mazhab WAJIB menyertakan **teks Arab asli (*verbatim*)** dalam blok kutipan (`> ...`) persis sebagaimana disampaikan dari kitab lokal, diikuti langsung oleh terjemahan bahasa Indonesianya (`*\"...\"*`) dan sitasi APA 7th `(Pengarang, Tahun, Juz X, hlm. Y)` — DILARANG hanya memparafrase tanpa teks Arab aslinya; "
-            f"(4) Gunakan sitasi **APA 7th Edition**: sitasi dalam teks `(Penulis, Tahun)` atau `(Pengarang, Tahun, Juz/Hlm.)` — TANPA `[1]` dan TANPA Catatan Akhir — lalu susun **Daftar Pustaka** dalam **satu daftar alfabetis tunggal** APA 7th (tanpa subkategori, tanpa kota penerbit, tanpa nomor/bullet, tanpa titik setelah DOI/URL, mencakup kitab induk, jurnal PDF di `referensi-jurnal/`, dan fatwa resmi dari `referensi-fatwa/`). "
+            f"(4) Gunakan sitasi **APA 7th Edition**: sitasi dalam teks `(Penulis, Tahun)` atau `(Pengarang, Tahun, Juz/Hlm.)` — TANPA `[1]` dan TANPA Catatan Akhir — lalu susun **Daftar Pustaka** dalam **satu daftar alfabetis tunggal** APA 7th (tanpa subkategori, tanpa kota penerbit, tanpa nomor/bullet, tanpa titik setelah DOI/URL, mencakup kitab induk, jurnal PDF di `referensi-jurnal/`, sumber terbuka statistik di `referensi-statistik/` bila ada, dan fatwa resmi dari `referensi-fatwa/`). "
+            f"(5) ATURAN LEMBAGA: lembaga (apa pun) hanya boleh disebut bila ada pada bagian 'Pembanding Keputusan Lembaga'. Bila bagian itu tidak ada, JANGAN menyebut nama lembaga fatwa mana pun "
+            f"di bagian mana pun, termasuk Abstrak, Metode Penelitian, dan Daftar Pustaka, jangan membuat subbab perbandingan lembaga, dan jangan menulis klaim bahwa suatu lembaga belum membahas atau fatwa tidak ditemukan. "
+            f"Metodologi istinbath yang ditulis adalah ushul fiqh.\n"
             f"Ikuti persis `metodologi/hasil/format-final.md`, simpan PERSIS ke `hasil/{folder_name}/{slug}.md`, dan perbarui tabel pemetaan di `hasil/readmi.md`.\n\n"
-            f"{summary_ctx}\n\nAnalisis 3 Ahli Metodologi:\n{met_ctx}\n\nSintesis & Tarjih Final Ketua Tim Metodologi:\n{pimp_met_res['detail']}"
+            f"{summary_ctx}\n\nTarjih Final Ketua Tim Metodologi:\n{pimp_met_res['detail']}{banding_ctx}"
         ),
         allow_write=True,
     )
@@ -1495,7 +1541,9 @@ def stream_agy_musyawarah(topic: str, explicit_ar: str, emit):
                 f"Periksa PDF final di `hasil/{folder_name}/{slug}.pdf` untuk topik \"{topic}\" terhadap ringkasan hasil sidang berikut. "
                 f"Fokus HANYA pada 4 pilar fundamental (akurasi tarjih & dawabit, kejujuran & kelengkapan rujukan, alur istinbath & wajh al-tarjih, ketuntasan masalah).\n\n"
                 f"=== TEKS PDF FINAL ===\n{pdf_text}\n\n"
-                f"=== TARJIH FINAL KETUA TIM METODOLOGI ===\n{pimp_met_res['detail']}\n\n"
+                f"=== TARJIH FINAL KETUA TIM METODOLOGI ===\n{pimp_met_res['detail']}{banding_ctx}\n\n"
+                f"ATURAN LEMBAGA: nyatakan PERLU_TINDAK_LANJUT [PERBAIKI_ARTIKEL] bila artikel menyebut lembaga fatwa yang tidak ada pada 'Pembanding Keputusan Lembaga', "
+                f"memuat klaim bahwa suatu lembaga belum membahas atau fatwa tidak ditemukan, atau menyandarkan metodologi/tarjih kepada lembaga.\n\n"
                 f"=== RINGKASAN SIDANG TAHAP 1-7 ===\n{summary_ctx[:10000]}"
             ),
             extra_format="STATUS: <LOLOS atau PERLU_TINDAK_LANJUT>\n",

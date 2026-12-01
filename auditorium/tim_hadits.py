@@ -63,9 +63,10 @@ def bahan(data: dict, ringkas: bool) -> str:
     return "\n".join(out)
 
 
-def jalankan(topic: str, protokol: str, folder_path: str, folder_name: str, run_agent, emit) -> dict:
-    tim = f"{folder_path}/tim-hadits"
-    rel = f"hasil/{folder_name}/tim-hadits"
+def jalankan(topic: str, protokol: str, folder_path: str, folder_name: str, run_agent, emit, sub: str = "") -> dict:
+    """`sub` memisahkan berkas pemanggilan ulang agar hasil sidang utama tidak tertimpa."""
+    tim = "/".join(filter(None, [f"{folder_path}/tim-hadits", sub]))
+    rel = "/".join(filter(None, [f"hasil/{folder_name}/tim-hadits", sub]))
     tahap = "4. Ketua Tim Hadits — Menunjuk Nomor"
     emit({"type": "thinking", "agentId": "hadits", "stage": tahap, "bubble": "Menunjuk kitab dan nomor hadits..."})
     pilih = run_agent(

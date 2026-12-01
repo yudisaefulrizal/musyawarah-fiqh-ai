@@ -1,5 +1,7 @@
 # Panduan Induk — Dewan Ahli Metodologi (Istinbath & Tarjih)
 
+> **Perubahan alur:** metodologi tarjih adalah kaidah **ushul fiqh** (Tim Ushul). IIFA–OKI, MUI, dan lembaga lain tidak lagi dipakai sebagai metodologi; keputusannya hanya menjadi pembanding **sesudah** tarjih bila dokumen resminya membahas topik. Tim Tafsir, Hadits, dan Ushul mengambil teks dengan kode, lalu Ketua Tim memvalidasi. Uraian lama di bawah yang bertentangan dengan catatan ini tidak berlaku.
+
 Folder `metodologi/` berisi **3 metodologi lembaga fiqh** yang diampu oleh **3 Ahli Metodologi** dan dipimpin oleh **1 Ketua Tim Metodologi (Ketua Dewan Tarjih)**:
 
 | Ahli Metodologi | Folder | Panduan | Template Kesimpulan | Karakteristik Utama |
