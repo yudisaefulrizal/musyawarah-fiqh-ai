@@ -6,7 +6,7 @@ Sistem musyawarah fiqh berbasis multi-agent (`agy` CLI) dengan **32 Agent spesia
 
 1. **Tahap 1 — Pembukaan & *Tashwir* (`agent-pimpinan-musyawarah`):** Merumuskan *tashwir al-masʾalah*, *takyif fiqhi*, dan menunjuk bidang *Ahl al-Khibrah* yang relevan.
 2. **Tahap 2 — Protokol Metodologi Awal (`agent-pimpinan-metodologi`):** Menetapkan kerangka metodologis dan pertanyaan teknis kunci bagi Panel Ahli serta fokus *takyif* bagi 4 Mazhab sebelum telaah dimulai.
-3. **Tahap 3 — Telaah *Ahl al-Khibrah* Putaran 1 (6 Bidang × 3 = 18 Agent):** Medis, Ekonomi, Teknologi, Statistik, Sains/Falak, dan Sosial/Hukum (masing-masing terdiri dari *Ahli Pro*, *Ahli Kontra*, dan *Pimpinan Ahli*). Setiap panel mengunduh minimal 6 jurnal bereputasi Open-Access (prioritas internasional/Scopus-tier ber-ISSN, lalu fallback Indonesia) ke `hasil/<topik>/referensi-jurnal/`.
+3. **Tahap 3 — Telaah *Ahl al-Khibrah* Putaran 1 (6 Bidang × 3 = 18 Agent):** Medis, Ekonomi, Teknologi, Statistik, Sains/Falak, dan Sosial/Hukum (masing-masing terdiri dari *Ahli Pro*, *Ahli Kontra*, dan *Ketua Tim*). Setiap panel mengunduh minimal 6 jurnal bereputasi Open-Access (prioritas internasional/Scopus-tier ber-ISSN, lalu fallback Indonesia) ke `hasil/<topik>/referensi-jurnal/`.
 4. **Tahap 4 — Dalil Pokok (2 Agent):** `agent-ahli-tafsir` dan `agent-ahli-hadits` merujuk kitab tafsir & *Kutubus Sittah* + *Musnad Ahmad*.
 5. **Tahap 5 — Perbandingan Empat Mazhab (4 Agent):** `agent-syafii`, `agent-hanafi`, `agent-maliki`, dan `agent-hanbali` menyampaikan *qaul muʿtamad* beserta kejujuran status nisbahnya (*Manshush / Sharih* vs *Takhrij / Ilhaq*).
 6. **Tahap 6 — Ahli Fatwa Kontemporer, Ahli Pengukuran, & Putaran ke-2 Ahli (2 Agent + Klarifikasi):**

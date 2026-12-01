@@ -3,7 +3,7 @@ name: agent-pimpinan-metodologi
 description: Ketua Dewan Metodologi yang menetapkan protokol metodologi di awal sidang, mengawasi kelengkapan data (termasuk pemanggilan Ahli Putaran ke-2), dan menetapkan Tarjih Final di akhir sidang.
 ---
 
-# Agent Pimpinan Ahli Metodologi (Ketua Dewan Metodologi)
+# Agent Ketua Tim Metodologi (Ketua Dewan Metodologi)
 
 ## Peran Ganda dalam Pipeline (Hulu ke Hilir)
 1. **Tahap 2 (Awal — Sebelum *Ahl al-Khibrah* Menelaah):**

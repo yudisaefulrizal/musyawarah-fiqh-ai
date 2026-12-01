@@ -26,6 +26,3 @@ Sumber: **Maktabah Syamilah (`shamela.ws`)** — Format: **Markdown (`.md`)**
 | 1 | **Tafsir al-Thabari** (*جامع البيان عن تأويل آي القرآن*) | Imam Muhammad bin Jarir al-Thabari | `7798` | [01_Tafsir-al-Thabari_md](01_Tafsir-al-Thabari_md) |
 | 2 | **Tafsir Ibn Katsir** (*تفسير القرآن العظيم*) | Imam Ismail bin Katsir | `8473` | [02_Tafsir-Ibn-Katsir_md](02_Tafsir-Ibn-Katsir_md) |
 | 3 | **Tafsir al-Qurthubi** (*الجامع لأحكام القرآن*) | Imam Muhammad bin Ahmad al-Qurthubi | `20855` | [03_Tafsir-al-Qurthubi_md](03_Tafsir-al-Qurthubi_md) |
-| 4 | **Tafsir al-Baghawi** (*معالم التنزيل*) | Imam al-Husain bin Mas'ud al-Baghawi | `41` | [04_Tafsir-al-Baghawi_md](04_Tafsir-al-Baghawi_md) |
-| 5 | **Tafsir al-Jalalain** (*تفسير الجلالين*) | Jalaluddin al-Mahalli & Jalaluddin al-Suyuthi | `12876` | [05_Tafsir-al-Jalalain_md](05_Tafsir-al-Jalalain_md) |
-| 6 | **Tafsir al-Sa'di** (*تيسير الكريم الرحمن*) | Syaikh Abdurrahman bin Nashir al-Sa'di | `42` | [06_Tafsir-al-Sadi_md](06_Tafsir-al-Sadi_md) |

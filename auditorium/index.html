@@ -634,7 +634,7 @@
       sctx.fillRect(30, 30, 1340, 102);
       sctx.fillStyle = '#fde68a';
       sctx.font = 'bold 30px sans-serif';
-      sctx.fillText('مجلس الفقه  •  MUSYAWARAH FIQH (51 AGENT • 9 TAHAP)', 54, 72);
+      sctx.fillText('مجلس الفقه  •  MUSYAWARAH FIQH (48 AGENT • 9 TAHAP)', 54, 72);
       sctx.fillStyle = '#ffffff';
       sctx.font = 'bold 34px sans-serif';
       sctx.fillText(`Topik: ${topic || 'Menunggu Topik...'}`, 54, 114);
@@ -708,7 +708,7 @@
     botBar.position.y = 1.22;
     scene.add(botBar);
 
-    // 6. 47 Agent Stations — Dikelompokkan per Tim (Ketua di depan, Anggota di belakang, jarak minimal >= 2.20m)
+    // 6. 49 Agent Stations — Dikelompokkan per Tim (Ketua di depan, Anggota di belakang, jarak minimal >= 2.20m)
     function expertArc(deg, R = 15.8, cz = -1.0) {
       const rad = (deg * Math.PI) / 180;
       const x = Math.sin(rad) * R;
@@ -724,17 +724,14 @@
       { id: 'notulis', name: 'Notulis Sidang', role: 'Penyusun Risalah', color: 0xf59e0b, robe: 0x451a03, pos: [1.15, 0.55, -5.3], rotY: 0 },
       { id: 'asisten_peninjau', name: 'Asisten Peninjau', role: 'Peninjau Fundamental PDF', color: 0x38bdf8, robe: 0x1e293b, pos: [3.5, 0.55, -6.4], rotY: -0.16 },
 
-      // 2. Tim Tafsir (Sayap Kiri-Atas — Ketua di depan + 6 Spesialis Kitab Tafsir tepat di belakangnya)
-      { id: 'tafsir', name: 'Ketua Panel Tafsir', role: 'Sintesis 6 Kitab Tafsir', color: 0x38bdf8, robe: 0x0c4a6e, pos: [-5.8, 0, -2.6], rotY: 0.72 },
+      // 2. Tim Tafsir (Sayap Kiri-Atas — Ketua di depan + 3 Spesialis Kitab Tafsir tepat di belakangnya)
+      { id: 'tafsir', name: 'Ketua Tim Tafsir', role: 'Sintesis 3 Kitab Tafsir', color: 0x38bdf8, robe: 0x0c4a6e, pos: [-5.8, 0, -2.6], rotY: 0.72 },
       { id: 'tafsir_thabari', name: 'Tafsir al-Thabari', role: 'Jami\' al-Bayan', color: 0x38bdf8, robe: 0x0369a1, ...expertArc(-126, 9.2) },
       { id: 'tafsir_ibnkatsir', name: 'Tafsir Ibn Katsir', role: 'Tafsir al-Qur\'an al-\'Azhim', color: 0x38bdf8, robe: 0x0369a1, ...expertArc(-111, 9.2) },
       { id: 'tafsir_qurthubi', name: 'Tafsir al-Qurthubi', role: 'Al-Jami\' li Ahkam al-Qur\'an', color: 0x0ea5e9, robe: 0x075985, ...expertArc(-96, 9.2) },
-      { id: 'tafsir_baghawi', name: 'Tafsir al-Baghawi', role: 'Ma\'alim al-Tanzil', color: 0x0284c7, robe: 0x0c4a6e, ...expertArc(-126, 11.8) },
-      { id: 'tafsir_jalalain', name: 'Tafsir al-Jalalain', role: 'Tafsir al-Jalalain', color: 0x0284c7, robe: 0x075985, ...expertArc(-112, 11.8) },
-      { id: 'tafsir_sadi', name: 'Tafsir al-Sa\'di', role: 'Taysir al-Karim al-Rahman', color: 0x0ea5e9, robe: 0x0369a1, ...expertArc(-98, 11.8) },
 
       // 3. Tim Hadits (Sayap Kiri-Bawah — Ketua di depan + 7 Spesialis Kitab Hadits tepat di belakangnya)
-      { id: 'hadits', name: 'Ketua Panel Hadits', role: 'Ahli Takhrij (7 Kitab)', color: 0x0ea5e9, robe: 0x075985, pos: [-6.2, 0, 1.4], rotY: 1.02 },
+      { id: 'hadits', name: 'Ketua Tim Hadits', role: 'Ahli Takhrij (7 Kitab)', color: 0x0ea5e9, robe: 0x075985, pos: [-6.2, 0, 1.4], rotY: 1.02 },
       { id: 'hadits_bukhari', name: 'Hadits Bukhari', role: 'Shahih al-Bukhari', color: 0x38bdf8, robe: 0x0369a1, ...expertArc(-78, 9.4) },
       { id: 'hadits_muslim', name: 'Hadits Muslim', role: 'Shahih Muslim', color: 0x38bdf8, robe: 0x0369a1, ...expertArc(-64, 9.4) },
       { id: 'hadits_abudawud', name: 'Hadits Abu Dawud', role: 'Sunan Abi Dawud', color: 0x0ea5e9, robe: 0x075985, ...expertArc(-50, 9.4) },
@@ -757,7 +754,7 @@
       { id: 'ushul_qawaid', name: 'Ushul: Al-Qawa\'id', role: 'Ibn Rajab (Qawa\'id)', color: 0xfbbf24, robe: 0x92400e, ...expertArc(20, 10.6) },
 
       // 5. Tim Metodologi (Sayap Kanan-Atas — Pimpinan di depan + 3 Ahli Metodologi tepat di belakangnya)
-      { id: 'pimpinan_metodologi', name: 'Pimpinan Ahli Metodologi', role: 'Ketua Dewan Tarjih', color: 0xe879f9, robe: 0x6b21a8, pos: [5.8, 0, -2.4], rotY: -0.72 },
+      { id: 'pimpinan_metodologi', name: 'Ketua Tim Metodologi', role: 'Ketua Dewan Tarjih', color: 0xe879f9, robe: 0x6b21a8, pos: [5.8, 0, -2.4], rotY: -0.72 },
       { id: 'metodologi_iifa', name: 'Ahli Metodologi IIFA–OKI', role: 'Metodologi IIFA–OKI', color: 0xa855f7, robe: 0x4c1d95, ...expertArc(122, 9.2) },
       { id: 'metodologi_ushul', name: 'Ahli Metodologi Ushul Ifta\'', role: 'Metodologi Ushul al-Ifta\'', color: 0xc084fc, robe: 0x581c87, ...expertArc(106, 9.2) },
       { id: 'metodologi_mui', name: 'Ahli Metodologi MUI', role: 'Metodologi MUI', color: 0xd946ef, robe: 0x701a75, ...expertArc(90, 9.2) },
@@ -769,27 +766,27 @@
       // 7. Barisan Luar — 6 Tim Ahl al-Khibrah × 3 (18 Kursi berkelompok per Tim di Busur R = 15.8)
       // Tim 1: Medis
       { id: 'ahli_medis_pro', name: 'Medis (Pro)', role: 'Ahli Medis Pro', color: 0x2dd4bf, robe: 0x115e59, ...expertArc(-75) },
-      { id: 'ahli_medis_pimpinan', name: 'Pimpinan Medis', role: 'Ketua Panel Medis', color: 0xf97316, robe: 0x9a3412, ...expertArc(-67) },
+      { id: 'ahli_medis_pimpinan', name: 'Ketua Tim Medis', role: 'Panel Ahli Medis', color: 0xf97316, robe: 0x9a3412, ...expertArc(-67) },
       { id: 'ahli_medis_kontra', name: 'Medis (Kontra)', role: 'Ahli Medis Kontra', color: 0xf43f5e, robe: 0x881337, ...expertArc(-59) },
       // Tim 2: Ekonomi
       { id: 'ahli_ekonomi_pro', name: 'Ekonomi (Pro)', role: 'Ahli Ekonomi Pro', color: 0x2dd4bf, robe: 0x115e59, ...expertArc(-46) },
-      { id: 'ahli_ekonomi_pimpinan', name: 'Pimpinan Ekonomi', role: 'Ketua Panel Ekonomi', color: 0xf97316, robe: 0x7c2d12, ...expertArc(-38) },
+      { id: 'ahli_ekonomi_pimpinan', name: 'Ketua Tim Ekonomi', role: 'Panel Ahli Ekonomi', color: 0xf97316, robe: 0x7c2d12, ...expertArc(-38) },
       { id: 'ahli_ekonomi_kontra', name: 'Ekonomi (Kontra)', role: 'Ahli Ekonomi Kontra', color: 0xf43f5e, robe: 0x881337, ...expertArc(-30) },
       // Tim 3: Teknologi
       { id: 'ahli_teknologi_pro', name: 'Teknologi (Pro)', role: 'Ahli Teknologi Pro', color: 0x2dd4bf, robe: 0x115e59, ...expertArc(-18) },
-      { id: 'ahli_teknologi_pimpinan', name: 'Pimpinan Teknologi', role: 'Ketua Panel Teknologi', color: 0xf97316, robe: 0x9a3412, ...expertArc(-10) },
+      { id: 'ahli_teknologi_pimpinan', name: 'Ketua Tim Teknologi', role: 'Panel Ahli Teknologi', color: 0xf97316, robe: 0x9a3412, ...expertArc(-10) },
       { id: 'ahli_teknologi_kontra', name: 'Teknologi (Kontra)', role: 'Ahli Teknologi Kontra', color: 0xf43f5e, robe: 0x881337, ...expertArc(-2) },
       // Tim 4: Statistik
       { id: 'ahli_statistik_pro', name: 'Statistik (Pro)', role: 'Ahli Statistik Pro', color: 0x2dd4bf, robe: 0x115e59, ...expertArc(10) },
-      { id: 'ahli_statistik_pimpinan', name: 'Pimpinan Statistik', role: 'Ketua Tim Statistik', color: 0xf97316, robe: 0x7c2d12, ...expertArc(18) },
+      { id: 'ahli_statistik_pimpinan', name: 'Ketua Tim Statistik', role: 'Panel Ahli Statistik', color: 0xf97316, robe: 0x7c2d12, ...expertArc(18) },
       { id: 'ahli_statistik_kontra', name: 'Statistik (Kontra)', role: 'Ahli Statistik Kontra', color: 0xf43f5e, robe: 0x881337, ...expertArc(26) },
       // Tim 5: Sains & Falak
       { id: 'ahli_sains_falak_pro', name: 'Sains/Falak (Pro)', role: 'Ahli Sains Pro', color: 0x2dd4bf, robe: 0x115e59, ...expertArc(38) },
-      { id: 'ahli_sains_falak_pimpinan', name: 'Pimpinan Sains', role: 'Ketua Panel Sains/Falak', color: 0xf97316, robe: 0x7c2d12, ...expertArc(46) },
+      { id: 'ahli_sains_falak_pimpinan', name: 'Ketua Tim Sains', role: 'Panel Ahli Sains/Falak', color: 0xf97316, robe: 0x7c2d12, ...expertArc(46) },
       { id: 'ahli_sains_falak_kontra', name: 'Sains/Falak (Kontra)', role: 'Ahli Sains Kontra', color: 0xf43f5e, robe: 0x881337, ...expertArc(54) },
       // Tim 6: Sosial & Hukum
       { id: 'ahli_sosial_hukum_pro', name: 'Sosial/Hukum (Pro)', role: 'Ahli Sosial Pro', color: 0x2dd4bf, robe: 0x115e59, ...expertArc(67) },
-      { id: 'ahli_sosial_hukum_pimpinan', name: 'Pimpinan Sosial', role: 'Ketua Panel Sosial/Hukum', color: 0xf97316, robe: 0x9a3412, ...expertArc(75) },
+      { id: 'ahli_sosial_hukum_pimpinan', name: 'Ketua Tim Sosial', role: 'Panel Ahli Sosial/Hukum', color: 0xf97316, robe: 0x9a3412, ...expertArc(75) },
       { id: 'ahli_sosial_hukum_kontra', name: 'Sosial/Hukum (Kontra)', role: 'Ahli Sosial Kontra', color: 0xf43f5e, robe: 0x881337, ...expertArc(83) },
     ];
 
@@ -899,7 +896,7 @@
     }
 
     AGENTS.forEach(createAgentStation);
-    drawScreen('Zakat Fitrah', 'Siap Musyawarah', 'Pimpinan Musyawarah', 'Ketik topik fiqh di bawah lalu klik "Mulai Musyawarah" untuk menjalankan sidang 51 agent secara langsung.', 0, 12);
+    drawScreen('Zakat Fitrah', 'Siap Musyawarah', 'Pimpinan Musyawarah', 'Ketik topik fiqh di bawah lalu klik "Mulai Musyawarah" untuk menjalankan sidang 48 agent secara langsung.', 0, 12);
 
     // 7. Playback & Live API Integration
     let session = null;

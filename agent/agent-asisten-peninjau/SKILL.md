@@ -1,6 +1,6 @@
 ---
 name: agent-asisten-peninjau
-description: Asisten Peninjau yang memeriksa fundamental pembahasan pada PDF final dan membandingkannya dengan hasil sidang untuk diserahkan ke Pimpinan Metodologi.
+description: Asisten Peninjau yang memeriksa fundamental pembahasan pada PDF final dan membandingkannya dengan hasil sidang untuk diserahkan ke Ketua Tim Metodologi.
 ---
 
 # Agent Asisten Peninjau
@@ -16,6 +16,6 @@ Meninjau **PDF artikel jurnal final** (`hasil/<nomor>_<slug>/<slug>.pdf`) dan me
 
 ## Aturan Output
 - Jika keempat pilar terpenuhi dengan baik, nyatakan `STATUS: LOLOS` dan **jangan mengada-ada catatan perbaikan**.
-- Jika ada cacat fundamental, nyatakan `STATUS: PERLU_TINDAK_LANJUT` dan tulis hanya daftar temuan spesifik yang perlu ditindaklanjuti oleh Pimpinan Metodologi, dengan menandai apakah temuan itu berupa:
+- Jika ada cacat fundamental, nyatakan `STATUS: PERLU_TINDAK_LANJUT` dan tulis hanya daftar temuan spesifik yang perlu ditindaklanjuti oleh Ketua Tim Metodologi, dengan menandai apakah temuan itu berupa:
   - `[PERBAIKI_ARTIKEL]` (kesalahan perangkuman `notulis` atas data yang sudah ada di sidang), atau
   - `[DATA_AHLI_KURANG]` (rujukan/dalil/data ahli memang belum tersedia di hasil sidang dan perlu ditanyakan ke spesialis terkait).
