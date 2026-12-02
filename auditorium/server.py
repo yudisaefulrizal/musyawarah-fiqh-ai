@@ -75,6 +75,7 @@ import cari_fatwa  # noqa: E402
 import cari_jurnal  # noqa: E402
 import cari_statistik  # noqa: E402
 import tim_hadits  # noqa: E402
+import tim_mazhab  # noqa: E402
 import tim_tafsir  # noqa: E402
 import tim_ushul  # noqa: E402
 import pembanding  # noqa: E402
@@ -1064,11 +1065,38 @@ def _run_pimpinan_specialist_followup(topic: str, ar_query: str, folder_name: st
         res = pembanding.jalankan(topic, question, arsip, folder_path, folder_name, run_agy_agent, emit)
         return f"- Pembanding Keputusan Lembaga: {res['detail']} ({res['citation']})" if res else ""
 
+    def _call_mazhab(aid: str):
+        folder_path = os.path.join(WORKSPACE_ROOT, "hasil", folder_name)
+
+        def emit_lanjutan(event):
+            target = event.get("step", event)
+            if "stage" in target:
+                target = {**target, "stage": f"Tindak Lanjut — {target['stage']}"}
+                event = {**event, "step": target} if "step" in event else target
+            emit(event)
+
+        res = tim_mazhab.jalankan(
+            aid,
+            topic,
+            f"Pertanyaan lanjutan Ketua Tim Metodologi: {question}",
+            "-",
+            ar_query,
+            folder_path,
+            folder_name,
+            run_agy_agent,
+            emit_lanjutan,
+            sub="tindak-lanjut",
+        )
+        emit_lanjutan({"type": "result", "step": res})
+        return f"- {aid}: {res['detail']} ({res['citation']})"
+
     def _call_one(aid: str):
         if aid == "fatwa_kontemporer":
             return _call_comparator()
         if aid in ("tafsir", "hadits"):
             return _call_team(aid)
+        if aid in ("syafii", "hanafi", "maliki", "hanbali"):
+            return _call_mazhab(aid)
         stage_lbl = f"Tindak Lanjut Ahli — {aid}"
         emit({"type": "thinking", "agentId": aid, "stage": stage_lbl, "bubble": f"Menjawab klarifikasi Ketua Tim Metodologi: {question[:70]}..."})
         kitab_cat = AGENT_SKILL_MAP[aid][1]
@@ -1290,29 +1318,26 @@ def stream_agy_musyawarah(topic: str, explicit_ar: str, emit):
     emit({"type": "result", "step": tafsir_lead_res})
     emit({"type": "result", "step": hadits_lead_res})
 
-    # Tahap 5 (Paralel): 4 Mazhab
-    mazhab_specs = [
-        ("syafii", "5. Pandangan 4 Mazhab — Syafi'i", "kitab-mazhab-syafii"),
-        ("hanafi", "5. Pandangan 4 Mazhab — Hanafi", "kitab-mazhab-hanafi"),
-        ("maliki", "5. Pandangan 4 Mazhab — Maliki", "kitab-mazhab-maliki"),
-        ("hanbali", "5. Pandangan 4 Mazhab — Hanbali", "kitab-mazhab-hanbali"),
-    ]
-    for aid, stg, _ in mazhab_specs:
-        emit({"type": "thinking", "agentId": aid, "stage": stg, "bubble": f"Mengkaji kitab mu'tamad ({ar_query})..."})
-
+    # Tahap 5 (Paralel): 4 Mazhab (tiap mazhab punya 5-7 sub-agent kitab tanpa AI)
+    mazhab_codes = ("syafii", "hanafi", "maliki", "hanbali")
     mazhab_results = {}
 
-    def run_mazhab(aid, stg, cat):
-        hits = search_category_db(cat, ar_query, 3)
-        ctx = "\n".join(f"- {h['kitab']} ({h['page']} | {h['file']}): {h['excerpt']}" for h in hits) or "Tidak ada cuplikan langsung di DB."
-        return run_agy_agent(
-            aid,
-            stg,
-            f"Topik: \"{topic}\" ({ar_query}).\nProtokol Metodologi:\n{protocol_res['detail']}\n\nFakta Panel Ahli (Putaran 1):\n{expert_ctx}\n\nHasil pencarian kitab mazhab Anda:\n{ctx}\n\nJelaskan pendapat qaul mu'tamad mazhab Anda beserta 'illah, syarat/ambang batas hukum, dan rujukan kitabnya. WAJIB salin TEKS ARAB ASLI (ibarat kitab secara verbatim, 1-3 kalimat kunci) persis dari cuplikan kitab lokal di atas disertai terjemahan bahasa Indonesianya dan Juz/Hlm. — DILARANG mengarang teks Arab. WAJIB nyatakan secara jujur status nisbahnya (cara klaim): apakah MANSHUSH/SHARIH (dibahas langsung dalam kitab induk) atau TAKHRIJ/ILHAQ (diturunkan dari kaidah/kasus serupa dalam mazhab).",
-        )
-
     with ThreadPoolExecutor(max_workers=4) as ex:
-        futs = {ex.submit(run_mazhab, aid, stg, cat): aid for aid, stg, cat in mazhab_specs}
+        futs = {
+            ex.submit(
+                tim_mazhab.jalankan,
+                aid,
+                topic,
+                protocol_res["detail"],
+                expert_ctx,
+                ar_query,
+                folder_path,
+                folder_name,
+                run_agy_agent,
+                emit,
+            ): aid
+            for aid in mazhab_codes
+        }
         for fut in as_completed(futs):
             res = fut.result()
             mazhab_results[res["agentId"]] = res

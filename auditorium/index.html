@@ -187,12 +187,34 @@
 
     /* Floating 3D Nameplates & Speech Bubbles */
     .agent-label {
-      font-size: 10.5px; font-weight: 700; color: #fef3c7;
-      background: rgba(24, 18, 13, 0.88);
+      font-size: 10.5px; font-weight: 700; color: #fef9ef;
+      background: rgba(15, 23, 42, 0.86);
+      backdrop-filter: blur(6px);
       border: 1px solid rgba(212, 175, 55, 0.55);
-      padding: 2px 8px; border-radius: 6px;
+      padding: 2px 9px; border-radius: 7px;
       white-space: nowrap; pointer-events: none;
       text-shadow: 0 1px 2px rgba(0,0,0,0.9);
+      box-shadow: 0 2px 8px rgba(0,0,0,0.45);
+      transition: opacity 0.2s ease, transform 0.2s ease;
+    }
+    .team-label {
+      font-size: 11.5px; font-weight: 800; color: #fef9ef;
+      letter-spacing: 0.2px;
+      background: rgba(15, 23, 42, 0.90);
+      backdrop-filter: blur(8px);
+      border: 1.5px solid #d4af37;
+      padding: 5px 12px; border-radius: 999px;
+      white-space: nowrap; pointer-events: auto; cursor: pointer;
+      box-shadow: 0 6px 18px rgba(0,0,0,0.55);
+      transition: opacity 0.2s ease, transform 0.2s ease, background 0.15s ease;
+    }
+    .team-label:hover {
+      background: rgba(30, 41, 59, 0.98);
+      transform: scale(1.07);
+    }
+    .hidden-label {
+      opacity: 0 !important;
+      pointer-events: none !important;
     }
     .speech-bubble {
       max-width: 250px;
@@ -321,7 +343,7 @@
     </div>
     <div class="legend">
       <span><i class="dot" style="background:#d4af37"></i>Pimpinan &amp; Notulis</span>
-      <span><i class="dot" style="background:#f97316"></i>Panel Ahli</span>
+      <span><i class="dot" style="background:#f97316"></i>Tim Ahli</span>
       <span><i class="dot" style="background:#38bdf8"></i>Ahli Dalil</span>
       <span><i class="dot" style="background:#10b981"></i>4 Mazhab</span>
       <span><i class="dot" style="background:#c084fc"></i>Dewan Metodologi</span>
@@ -422,10 +444,10 @@
     const container = document.getElementById('canvas-container');
     const scene = new THREE.Scene();
     scene.background = new THREE.Color(0x16110c);
-    scene.fog = new THREE.FogExp2(0x16110c, 0.011);
+    scene.fog = new THREE.FogExp2(0x16110c, 0.0035);
 
     const camera = new THREE.PerspectiveCamera(48, window.innerWidth / window.innerHeight, 0.1, 160);
-    camera.position.set(0, 12.8, 24.5);
+    camera.position.set(0, 14.5, 25.5);
 
     const renderer = new THREE.WebGLRenderer({ antialias: true });
     renderer.setSize(window.innerWidth, window.innerHeight);
@@ -433,7 +455,7 @@
     renderer.shadowMap.enabled = true;
     renderer.shadowMap.type = THREE.PCFSoftShadowMap;
     renderer.toneMapping = THREE.ACESFilmicToneMapping;
-    renderer.toneMappingExposure = 1.08;
+    renderer.toneMappingExposure = 1.38;
     container.appendChild(renderer.domElement);
 
     const labelRenderer = new CSS2DRenderer();
@@ -447,24 +469,34 @@
     controls.enableDamping = true;
     controls.maxPolarAngle = Math.PI / 2.08;
     controls.minDistance = 4;
-    controls.maxDistance = 42;
-    controls.target.set(0, 1.8, 0.5);
+    controls.maxDistance = 48;
+    controls.target.set(0, 1.5, 1.0);
 
     // 2. Warm Architectural Lighting
-    scene.add(new THREE.AmbientLight(0xffeedd, 0.65));
+    scene.add(new THREE.AmbientLight(0xfff4e0, 1.35));
+    scene.add(new THREE.HemisphereLight(0xfff8e7, 0x4e301d, 0.85));
 
-    const mainLight = new THREE.DirectionalLight(0xfff4d6, 1.15);
-    mainLight.position.set(6, 14, 7);
+    const mainLight = new THREE.DirectionalLight(0xfff4d6, 1.6);
+    mainLight.position.set(10, 20, 12);
     mainLight.castShadow = true;
     mainLight.shadow.mapSize.set(2048, 2048);
+    mainLight.shadow.camera.left = -24;
+    mainLight.shadow.camera.right = 24;
+    mainLight.shadow.camera.top = 24;
+    mainLight.shadow.camera.bottom = -24;
     scene.add(mainLight);
 
-    const domeGlow = new THREE.PointLight(0xf59e0b, 2.2, 48);
-    domeGlow.position.set(0, 17.2, -1);
+    // decay = 0 agar cahaya merata ke seluruh aula 44m x 46m
+    const domeGlow = new THREE.PointLight(0xfde68a, 1.6, 80, 0);
+    domeGlow.position.set(0, 15, 2);
     scene.add(domeGlow);
 
-    const podiumFill = new THREE.PointLight(0xfde68a, 1.1, 14);
-    podiumFill.position.set(0, 4.5, -5.2);
+    const hallFill = new THREE.PointLight(0xfff4d6, 1.5, 80, 0);
+    hallFill.position.set(0, 15, 19);
+    scene.add(hallFill);
+
+    const podiumFill = new THREE.PointLight(0xfde68a, 1.4, 28, 0);
+    podiumFill.position.set(0, 6.0, -6.5);
     scene.add(podiumFill);
 
     // Active Speaker Golden Spotlight + Soft Volumetric Cone
@@ -529,72 +561,81 @@
     const darkWalnutMat = new THREE.MeshStandardMaterial({ color: 0x331f12, roughness: 0.55, metalness: 0.1 });
     const brassMat = new THREE.MeshStandardMaterial({ color: 0xd4af37, roughness: 0.28, metalness: 0.78 });
     const emeraldLeatherMat = new THREE.MeshStandardMaterial({ color: 0x065f46, roughness: 0.48, metalness: 0.08 });
-    const marbleMat = new THREE.MeshStandardMaterial({ color: 0xd9cbb8, roughness: 0.32, metalness: 0.08 });
+    const marbleMat = new THREE.MeshStandardMaterial({ color: 0xc7c2ba, roughness: 0.32, metalness: 0.08 });
 
-    // 4. Architecture: Grand 40-Seat Amphitheater Floor, Carpet, Curved Mashrabiya Wall
-    const mainFloor = new THREE.Mesh(new THREE.CylinderGeometry(23.5, 23.5, 0.3, 64), marbleMat);
+    // 4. Architecture: Grand Circular Amphitheater Floor, Carpet, Curved Mashrabiya Wall
+    const mainFloor = new THREE.Mesh(new THREE.CylinderGeometry(26.5, 26.5, 0.3, 64), marbleMat);
     mainFloor.position.y = -0.15;
     mainFloor.receiveShadow = true;
     scene.add(mainFloor);
 
     const carpet = new THREE.Mesh(
-      new THREE.CylinderGeometry(18.5, 18.5, 0.03, 64),
-      new THREE.MeshStandardMaterial({ color: 0x064e3b, roughness: 0.88 })
+      new THREE.CylinderGeometry(21.8, 21.8, 0.03, 64),
+      new THREE.MeshStandardMaterial({ color: 0x111c33, roughness: 0.88 })
     );
     carpet.position.y = 0.015;
     carpet.receiveShadow = true;
     scene.add(carpet);
 
     const goldRing = new THREE.Mesh(
-      new THREE.RingGeometry(18.45, 18.7, 64),
+      new THREE.RingGeometry(21.75, 22.0, 64),
       new THREE.MeshBasicMaterial({ color: 0xd4af37, side: THREE.DoubleSide })
     );
     goldRing.rotation.x = -Math.PI / 2;
     goldRing.position.y = 0.035;
     scene.add(goldRing);
 
+    const innerZoneRing = new THREE.Mesh(
+      new THREE.RingGeometry(15.05, 15.22, 64),
+      new THREE.MeshBasicMaterial({ color: 0xd4af37, transparent: true, opacity: 0.65, side: THREE.DoubleSide })
+    );
+    innerZoneRing.rotation.x = -Math.PI / 2;
+    innerZoneRing.position.set(0, 0.035, -1.0);
+    scene.add(innerZoneRing);
+
     const mashrabiyaTex = createMashrabiyaTexture();
-    mashrabiyaTex.repeat.set(9, 3);
+    mashrabiyaTex.repeat.set(10, 3);
     const curvedWall = new THREE.Mesh(
-      new THREE.CylinderGeometry(23.0, 23.0, 18.4, 64, 1, true, Math.PI * 0.16, Math.PI * 1.68),
+      new THREE.CylinderGeometry(26.0, 26.0, 22.0, 64, 1, true, Math.PI * 0.16, Math.PI * 1.68),
       new THREE.MeshStandardMaterial({
         map: mashrabiyaTex, side: THREE.BackSide, roughness: 0.65,
         emissive: 0x3b220a, emissiveIntensity: 0.35
       })
     );
-    curvedWall.position.y = 9.2;
+    curvedWall.position.y = 11.0;
     scene.add(curvedWall);
 
     for (let i = -3; i <= 3; i++) {
       const ang = (i * Math.PI) / 5.5 + Math.PI;
-      const px = Math.sin(ang) * 22.4;
-      const pz = Math.cos(ang) * 22.4;
-      const pillar = new THREE.Mesh(new THREE.CylinderGeometry(0.36, 0.42, 18.4, 16), darkWalnutMat);
-      pillar.position.set(px, 9.2, pz);
+      const px = Math.sin(ang) * 25.3;
+      const pz = Math.cos(ang) * 25.3;
+      const pillar = new THREE.Mesh(new THREE.CylinderGeometry(0.36, 0.42, 22.0, 16), darkWalnutMat);
+      pillar.position.set(px, 11.0, pz);
       scene.add(pillar);
-      const cap = new THREE.Mesh(new THREE.CylinderGeometry(0.56, 0.38, 0.34, 16), brassMat);
-      cap.position.set(px, 18.2, pz);
+      const cap = new THREE.Mesh(new THREE.CylinderGeometry(0.56, 0.38, 0.36, 16), brassMat);
+      cap.position.set(px, 21.8, pz);
       scene.add(cap);
     }
 
-    const ceilingBase = new THREE.Mesh(new THREE.CylinderGeometry(23.6, 23.6, 0.45, 8), darkWalnutMat);
-    ceilingBase.position.y = 18.6;
+    const ceilingBase = new THREE.Mesh(new THREE.CircleGeometry(26.6, 8), darkWalnutMat);
+    ceilingBase.rotation.x = Math.PI / 2;
+    ceilingBase.position.y = 22.1;
     scene.add(ceilingBase);
 
     const octCove1 = new THREE.Mesh(
-      new THREE.RingGeometry(6.5, 6.9, 8),
+      new THREE.RingGeometry(7.5, 7.9, 8),
       new THREE.MeshBasicMaterial({ color: 0xfde68a, side: THREE.DoubleSide })
     );
     octCove1.rotation.x = Math.PI / 2;
-    octCove1.position.y = 18.34;
+    octCove1.position.y = 21.95;
     scene.add(octCove1);
 
     const octCove2 = new THREE.Mesh(
-      new THREE.RingGeometry(15.0, 15.4, 8),
+      new THREE.RingGeometry(17.5, 17.9, 8),
       new THREE.MeshBasicMaterial({ color: 0xd97706, side: THREE.DoubleSide })
     );
     octCove2.rotation.x = Math.PI / 2;
-    octCove2.position.y = 18.34;
+    octCove2.position.y = 21.95;
     scene.add(octCove2);
 
     // Front Podium Platform (Walnut + Brass Trim)
@@ -697,7 +738,6 @@
     screenMesh.position.set(0, 4.15, 3.7);
     scene.add(screenMesh);
 
-    // Gold top & bottom frame bars for curved screen
     const topBar = new THREE.Mesh(
       new THREE.CylinderGeometry(12.28, 12.28, 0.16, 36, 1, true, Math.PI * 0.835, Math.PI * 0.33),
       brassMat
@@ -708,8 +748,8 @@
     botBar.position.y = 1.22;
     scene.add(botBar);
 
-    // 6. 45 Agent Stations — Dikelompokkan per Tim (Ketua di depan, Anggota di belakang, jarak minimal >= 2.20m)
-    function expertArc(deg, R = 15.8, cz = -1.0) {
+    // 6. 68 Agent Stations — Auditorium Melingkar (Ketua duduk di depan timnya + Label Tim Klik-untuk-Zoom)
+    function expertArc(deg, R = 16.5, cz = -1.0) {
       const rad = (deg * Math.PI) / 180;
       const x = Math.sin(rad) * R;
       const z = cz + Math.cos(rad) * R;
@@ -717,94 +757,162 @@
       return { pos: [x, 0, z], rotY };
     }
 
+    function arcTeam(leadDeg, rLead, leadItem, rings, color, robe) {
+      const out = [{ color, robe, ...leadItem, ...expertArc(leadDeg, rLead) }];
+      for (const [r, degs, items] of rings) {
+        items.forEach((item, i) => {
+          out.push({ color, robe, ...item, ...expertArc(degs[i], r) });
+        });
+      }
+      return out;
+    }
+
     const AGENTS = [
-      // 1. Podium (Gold — 4 kursi simetris di atas panggung podium)
-      { id: 'pembina', name: 'Peninjau', role: 'Tinjauan & Masukan', color: 0xfef3c7, robe: 0x3f2e21, pos: [-3.5, 0.55, -6.4], rotY: 0.16 },
-      { id: 'pimpinan', name: 'Pimpinan Musyawarah', role: 'Koordinator Sidang', color: 0xd4af37, robe: 0x78350f, pos: [-1.15, 0.55, -5.3], rotY: 0 },
-      { id: 'notulis', name: 'Notulis Sidang', role: 'Penyusun Risalah', color: 0xf59e0b, robe: 0x451a03, pos: [1.15, 0.55, -5.3], rotY: 0 },
-      { id: 'asisten_peninjau', name: 'Asisten Peninjau', role: 'Peninjau Fundamental PDF', color: 0x38bdf8, robe: 0x1e293b, pos: [3.5, 0.55, -6.4], rotY: -0.16 },
+      // 1. Podium (Utara — Royal Gold, Espresso & Charcoal Slate)
+      { id: 'pembina', name: 'Peninjau', role: 'Tinjauan & Masukan', color: 0xf3e5ab, robe: 0x2c221e, pos: [-3.5, 0.55, -6.4], rotY: 0.16 },
+      { id: 'pimpinan', name: 'Pimpinan Musyawarah', role: 'Koordinator Sidang', color: 0xd4af37, robe: 0x5c3a16, pos: [-1.15, 0.55, -5.3], rotY: 0 },
+      { id: 'notulis', name: 'Notulis Sidang', role: 'Penyusun Risalah', color: 0xe2b857, robe: 0x3b2a1a, pos: [1.15, 0.55, -5.3], rotY: 0 },
+      { id: 'asisten_peninjau', name: 'Asisten Peninjau', role: 'Peninjau Fundamental PDF', color: 0x93c5fd, robe: 0x1e293b, pos: [3.5, 0.55, -6.4], rotY: -0.16 },
 
-      // 2. Tim Tafsir (Sayap Kiri-Atas — Ketua di depan + 3 Spesialis Kitab Tafsir tepat di belakangnya)
-      { id: 'tafsir', name: 'Ketua Tim Tafsir', role: 'Sintesis 3 Kitab Tafsir', color: 0x38bdf8, robe: 0x0c4a6e, pos: [-5.8, 0, -2.6], rotY: 0.72 },
-      { id: 'tafsir_thabari', name: 'Tafsir al-Thabari', role: 'Jami\' al-Bayan', color: 0x38bdf8, robe: 0x0369a1, ...expertArc(-126, 9.2) },
-      { id: 'tafsir_ibnkatsir', name: 'Tafsir Ibn Katsir', role: 'Tafsir al-Qur\'an al-\'Azhim', color: 0x38bdf8, robe: 0x0369a1, ...expertArc(-111, 9.2) },
-      { id: 'tafsir_qurthubi', name: 'Tafsir al-Qurthubi', role: 'Al-Jami\' li Ahkam al-Qur\'an', color: 0x0ea5e9, robe: 0x075985, ...expertArc(-96, 9.2) },
+      // 2. Tim Tafsir (Sayap Kiri-Atas — Midnight Navy & Prussian Blue)
+      ...arcTeam(-114, 7.2,
+        { id: 'tafsir', name: 'Ketua Tim Tafsir', role: 'Sintesis 3 Kitab Tafsir', color: 0x7dd3fc, robe: 0x172554 },
+        [[10.2, [-125, -114, -103], [
+          { id: 'tafsir_thabari', name: 'Tafsir al-Thabari', role: 'Jami\' al-Bayan', color: 0x7dd3fc, robe: 0x1e3a5f },
+          { id: 'tafsir_ibnkatsir', name: 'Tafsir Ibn Katsir', role: 'Tafsir al-Qur\'an al-\'Azhim', color: 0x7dd3fc, robe: 0x1e3a5f },
+          { id: 'tafsir_qurthubi', name: 'Tafsir al-Qurthubi', role: 'Al-Jami\' li Ahkam al-Qur\'an', color: 0x93c5fd, robe: 0x1e3a5f },
+        ]]], 0x7dd3fc, 0x1e3a5f),
 
-      // 3. Tim Hadits (Sayap Kiri-Bawah — Ketua di depan + 7 Spesialis Kitab Hadits tepat di belakangnya)
-      { id: 'hadits', name: 'Ketua Tim Hadits', role: 'Ahli Takhrij (7 Kitab)', color: 0x0ea5e9, robe: 0x075985, pos: [-6.2, 0, 1.4], rotY: 1.02 },
-      { id: 'hadits_bukhari', name: 'Hadits Bukhari', role: 'Shahih al-Bukhari', color: 0x38bdf8, robe: 0x0369a1, ...expertArc(-78, 9.4) },
-      { id: 'hadits_muslim', name: 'Hadits Muslim', role: 'Shahih Muslim', color: 0x38bdf8, robe: 0x0369a1, ...expertArc(-64, 9.4) },
-      { id: 'hadits_abudawud', name: 'Hadits Abu Dawud', role: 'Sunan Abi Dawud', color: 0x0ea5e9, robe: 0x075985, ...expertArc(-50, 9.4) },
-      { id: 'hadits_tirmidzi', name: 'Hadits Tirmidzi', role: 'Jami\' al-Tirmidzi', color: 0x0ea5e9, robe: 0x0c4a6e, ...expertArc(-82, 12.1) },
-      { id: 'hadits_nasai', name: 'Hadits Nasa\'i', role: 'Sunan al-Nasa\'i', color: 0x0284c7, robe: 0x0c4a6e, ...expertArc(-70, 12.1) },
-      { id: 'hadits_ibnmajah', name: 'Hadits Ibn Majah', role: 'Sunan Ibn Majah', color: 0x0284c7, robe: 0x075985, ...expertArc(-58, 12.1) },
-      { id: 'hadits_ahmad', name: 'Hadits Ahmad', role: 'Musnad Ahmad', color: 0x0ea5e9, robe: 0x0369a1, ...expertArc(-46, 12.1) },
+      // 3. Tim Hadits (Sayap Kiri — Deep Sapphire & Slate Navy)
+      ...arcTeam(-75, 7.4,
+        { id: 'hadits', name: 'Ketua Tim Hadits', role: 'Ahli Takhrij (7 Kitab)', color: 0x60a5fa, robe: 0x0f2942 },
+        [
+          [10.4, [-86, -75, -64], [
+            { id: 'hadits_bukhari', name: 'Hadits Bukhari', role: 'Shahih al-Bukhari' },
+            { id: 'hadits_muslim', name: 'Hadits Muslim', role: 'Shahih Muslim' },
+            { id: 'hadits_abudawud', name: 'Hadits Abu Dawud', role: 'Sunan Abi Dawud' },
+          ]],
+          [13.2, [-89, -80, -71, -62], [
+            { id: 'hadits_tirmidzi', name: 'Hadits Tirmidzi', role: 'Jami\' al-Tirmidzi' },
+            { id: 'hadits_nasai', name: 'Hadits Nasa\'i', role: 'Sunan al-Nasa\'i' },
+            { id: 'hadits_ibnmajah', name: 'Hadits Ibn Majah', role: 'Sunan Ibn Majah' },
+            { id: 'hadits_ahmad', name: 'Hadits Ahmad', role: 'Musnad Ahmad' },
+          ]],
+        ], 0x60a5fa, 0x1e3a5f),
 
-      // 4. Tim 4 Mazhab (Barisan Tengah — Emerald)
-      { id: 'syafii', name: 'Mazhab Syafi\'i', role: '7 Kitab Mu\'tamad', color: 0x10b981, robe: 0x064e3b, pos: [-3.4, 0, 3.6], rotY: 2.75 },
-      { id: 'hanafi', name: 'Mazhab Hanafi', role: '5 Kitab Mu\'tamad', color: 0x059669, robe: 0x065f46, pos: [-1.15, 0, 4.35], rotY: 3.0 },
-      { id: 'maliki', name: 'Mazhab Maliki', role: '5 Kitab Mu\'tamad', color: 0x14b8a6, robe: 0x115e59, pos: [1.15, 0, 4.35], rotY: -3.0 },
-      { id: 'hanbali', name: 'Mazhab Hanbali', role: '5 Kitab Mu\'tamad', color: 0x34d399, robe: 0x047857, pos: [3.4, 0, 3.6], rotY: -2.75 },
+      // 4. Tim 4 Mazhab (Emerald, Forest Pine, Deep Teal & Olive Velvet)
+      ...arcTeam(-36, 7.2,
+        { id: 'syafii', name: 'Ketua Tim Mazhab Syafi\'i', role: 'Sintesis 7 Kitab Mu\'tamad' },
+        [
+          [10.4, [-44, -36, -28], [
+            { id: 'syafii_risalah', name: 'Syafi\'i: Al-Risalah', role: 'Imam al-Syafi\'i' },
+            { id: 'syafii_umm', name: 'Syafi\'i: Al-Umm', role: 'Imam al-Syafi\'i' },
+            { id: 'syafii_majmu', name: 'Syafi\'i: Al-Majmu\'', role: 'Imam al-Nawawi' },
+          ]],
+          [13.2, [-47, -40, -33, -26], [
+            { id: 'syafii_raudhah', name: 'Syafi\'i: Raudhah', role: 'Imam al-Nawawi' },
+            { id: 'syafii_minhaj', name: 'Syafi\'i: Minhaj', role: 'Imam al-Nawawi' },
+            { id: 'syafii_tuhfah', name: 'Syafi\'i: Tuhfah', role: 'Ibn Hajar al-Haitami' },
+            { id: 'syafii_nihayah', name: 'Syafi\'i: Nihayah', role: 'al-Ramli' },
+          ]],
+        ], 0x34d399, 0x064e3b),
+      ...arcTeam(-12, 7.2,
+        { id: 'hanafi', name: 'Ketua Tim Mazhab Hanafi', role: 'Sintesis 5 Kitab Mu\'tamad' },
+        [
+          [10.4, [-17, -7], [
+            { id: 'hanafi_mabsuth', name: 'Hanafi: Al-Mabsuth', role: 'al-Sarakhsi' },
+            { id: 'hanafi_quduri', name: 'Hanafi: Al-Quduri', role: 'al-Quduri' },
+          ]],
+          [13.2, [-19, -12, -5], [
+            { id: 'hanafi_badai', name: 'Hanafi: Bada\'i', role: 'al-Kasani' },
+            { id: 'hanafi_hidayah', name: 'Hanafi: Al-Hidayah', role: 'al-Marghinani' },
+            { id: 'hanafi_radd', name: 'Hanafi: Radd al-Muhtar', role: 'Ibn Abidin' },
+          ]],
+        ], 0x6ee7b7, 0x14532d),
+      ...arcTeam(12, 7.2,
+        { id: 'maliki', name: 'Ketua Tim Mazhab Maliki', role: 'Sintesis 5 Kitab Mu\'tamad' },
+        [
+          [10.4, [7, 17], [
+            { id: 'maliki_muwaththa', name: 'Maliki: Al-Muwaththa\'', role: 'Imam Malik' },
+            { id: 'maliki_mudawwanah', name: 'Maliki: Al-Mudawwanah', role: 'Imam Malik' },
+          ]],
+          [13.2, [5, 12, 19], [
+            { id: 'maliki_risalah', name: 'Maliki: Al-Risalah', role: 'Ibn Abi Zaid' },
+            { id: 'maliki_khalil', name: 'Maliki: Mukhtashar Khalil', role: 'Khalil b. Ishaq' },
+            { id: 'maliki_kabir', name: 'Maliki: Al-Syarh al-Kabir', role: 'al-Dardir' },
+          ]],
+        ], 0x5eead4, 0x134e4a),
+      ...arcTeam(36, 7.2,
+        { id: 'hanbali', name: 'Ketua Tim Mazhab Hanbali', role: 'Sintesis 5 Kitab Mu\'tamad' },
+        [
+          [10.4, [30, 41], [
+            { id: 'hanbali_mughni', name: 'Hanbali: Al-Mughni', role: 'Ibn Qudamah' },
+            { id: 'hanbali_inshaf', name: 'Hanbali: Al-Inshaf', role: 'al-Mardawi' },
+          ]],
+          [13.2, [28, 36, 44], [
+            { id: 'hanbali_zad', name: 'Hanbali: Zad al-Mustaqni\'', role: 'al-Hajjawi' },
+            { id: 'hanbali_raudh', name: 'Hanbali: Al-Raudh al-Murbi\'', role: 'al-Buhuti' },
+            { id: 'hanbali_kasyaf', name: 'Hanbali: Kasyaf al-Qina\'', role: 'al-Buhuti' },
+          ]],
+        ], 0x86efac, 0x1a3a2a),
 
-      // 4B. Tim Ushul Fiqh (Tengah-Selatan — Ketua di depan + 4 Spesialis Kitab Ushul tepat di belakangnya)
-      { id: 'ushul_ketua', name: 'Ketua Tim Ushul Fiqh', role: 'Sintesis 4 Kitab Ushul', color: 0xf59e0b, robe: 0x78350f, pos: [0, 0, 7.1], rotY: Math.PI },
-      { id: 'ushul_risalah', name: 'Ushul: Al-Risalah', role: 'Imam al-Syafi\'i (Dilalah)', color: 0xfbbf24, robe: 0x92400e, ...expertArc(-20, 10.6) },
-      { id: 'ushul_raudhah', name: 'Ushul: Raudhah al-Nazhir', role: 'Ibn Qudamah (Qiyas)', color: 0xfbbf24, robe: 0x92400e, ...expertArc(-7, 10.6) },
-      { id: 'ushul_muwafaqat', name: 'Ushul: Al-Muwafaqat', role: 'al-Syathibi (Maqashid)', color: 0xfbbf24, robe: 0x92400e, ...expertArc(7, 10.6) },
-      { id: 'ushul_qawaid', name: 'Ushul: Al-Qawa\'id', role: 'Ibn Rajab (Qawa\'id)', color: 0xfbbf24, robe: 0x92400e, ...expertArc(20, 10.6) },
+      // 5. Tim Ushul Fiqh (Sayap Kanan — Burnished Umber & Chestnut)
+      ...arcTeam(75, 7.4,
+        { id: 'ushul_ketua', name: 'Ketua Tim Ushul Fiqh', role: 'Sintesis 4 Kitab Ushul', color: 0xfbbf24, robe: 0x5b3412 },
+        [[10.6, [61, 70, 79, 88], [
+          { id: 'ushul_risalah', name: 'Ushul: Al-Risalah', role: 'Imam al-Syafi\'i (Dilalah)' },
+          { id: 'ushul_raudhah', name: 'Ushul: Raudhah al-Nazhir', role: 'Ibn Qudamah (Qiyas)' },
+          { id: 'ushul_muwafaqat', name: 'Ushul: Al-Muwafaqat', role: 'al-Syathibi (Maqashid)' },
+          { id: 'ushul_qawaid', name: 'Ushul: Al-Qawa\'id', role: 'Ibn Rajab (Qawa\'id)' },
+        ]]], 0xfcd34d, 0x4a2c11),
 
-      // 5. Tim Metodologi (Sayap Kanan-Atas — tarjih dengan ushul fiqh)
-      { id: 'pimpinan_metodologi', name: 'Ketua Tim Metodologi', role: 'Ketua Dewan Tarjih', color: 0xe879f9, robe: 0x6b21a8, pos: [5.8, 0, -2.4], rotY: -0.72 },
+      // 6. Tim Metodologi & Pengukuran (Sayap Kanan-Atas — Royal Plum, Petrol & Bronze)
+      ...arcTeam(114, 7.2,
+        { id: 'pimpinan_metodologi', name: 'Ketua Tim Metodologi', role: 'Ketua Dewan Tarjih', color: 0xd8b4fe, robe: 0x3b1d5e },
+        [[10.2, [106, 122], [
+          { id: 'fatwa_kontemporer', name: 'Ahli Fatwa Kontemporer', role: 'Pembanding Keputusan Lembaga', color: 0x67e8f9, robe: 0x164e63 },
+          { id: 'pengukuran', name: 'Ahli Pengukuran', role: 'Logika Ukur & Ambang Batas', color: 0xfcd34d, robe: 0x4c3615 },
+        ]]], 0xd8b4fe, 0x3b1d5e),
 
-      // 6. Pembanding Lembaga & Pengukuran (Sayap Kanan-Bawah)
-      { id: 'fatwa_kontemporer', name: 'Ahli Fatwa Kontemporer', role: 'Pembanding Keputusan Lembaga', color: 0x22d3ee, robe: 0x164e63, pos: [6.2, 0, 1.2], rotY: -1.0 },
-      { id: 'pengukuran', name: 'Ahli Pengukuran', role: 'Logika Ukur & Ambang Batas', color: 0xfbbf24, robe: 0x713f12, pos: [8.2, 0, 2.3], rotY: -1.08 },
-
-      // 7. Barisan Luar — 6 Tim Ahl al-Khibrah × 3 (18 Kursi berkelompok per Tim di Busur R = 15.8)
-      // Tim 1: Medis
-      { id: 'ahli_medis_pro', name: 'Medis (Pro)', role: 'Ahli Medis Pro', color: 0x2dd4bf, robe: 0x115e59, ...expertArc(-75) },
-      { id: 'ahli_medis_pimpinan', name: 'Ketua Tim Medis', role: 'Panel Ahli Medis', color: 0xf97316, robe: 0x9a3412, ...expertArc(-67) },
-      { id: 'ahli_medis_kontra', name: 'Medis (Kontra)', role: 'Ahli Medis Kontra', color: 0xf43f5e, robe: 0x881337, ...expertArc(-59) },
-      // Tim 2: Ekonomi
-      { id: 'ahli_ekonomi_pro', name: 'Ekonomi (Pro)', role: 'Ahli Ekonomi Pro', color: 0x2dd4bf, robe: 0x115e59, ...expertArc(-46) },
-      { id: 'ahli_ekonomi_pimpinan', name: 'Ketua Tim Ekonomi', role: 'Panel Ahli Ekonomi', color: 0xf97316, robe: 0x7c2d12, ...expertArc(-38) },
-      { id: 'ahli_ekonomi_kontra', name: 'Ekonomi (Kontra)', role: 'Ahli Ekonomi Kontra', color: 0xf43f5e, robe: 0x881337, ...expertArc(-30) },
-      // Tim 3: Teknologi
-      { id: 'ahli_teknologi_pro', name: 'Teknologi (Pro)', role: 'Ahli Teknologi Pro', color: 0x2dd4bf, robe: 0x115e59, ...expertArc(-18) },
-      { id: 'ahli_teknologi_pimpinan', name: 'Ketua Tim Teknologi', role: 'Panel Ahli Teknologi', color: 0xf97316, robe: 0x9a3412, ...expertArc(-10) },
-      { id: 'ahli_teknologi_kontra', name: 'Teknologi (Kontra)', role: 'Ahli Teknologi Kontra', color: 0xf43f5e, robe: 0x881337, ...expertArc(-2) },
-      // Tim 4: Statistik
-      { id: 'ahli_statistik_pro', name: 'Statistik (Pro)', role: 'Ahli Statistik Pro', color: 0x2dd4bf, robe: 0x115e59, ...expertArc(10) },
-      { id: 'ahli_statistik_pimpinan', name: 'Ketua Tim Statistik', role: 'Panel Ahli Statistik', color: 0xf97316, robe: 0x7c2d12, ...expertArc(18) },
-      { id: 'ahli_statistik_kontra', name: 'Statistik (Kontra)', role: 'Ahli Statistik Kontra', color: 0xf43f5e, robe: 0x881337, ...expertArc(26) },
-      // Tim 5: Sains & Falak
-      { id: 'ahli_sains_falak_pro', name: 'Sains/Falak (Pro)', role: 'Ahli Sains Pro', color: 0x2dd4bf, robe: 0x115e59, ...expertArc(38) },
-      { id: 'ahli_sains_falak_pimpinan', name: 'Ketua Tim Sains', role: 'Panel Ahli Sains/Falak', color: 0xf97316, robe: 0x7c2d12, ...expertArc(46) },
-      { id: 'ahli_sains_falak_kontra', name: 'Sains/Falak (Kontra)', role: 'Ahli Sains Kontra', color: 0xf43f5e, robe: 0x881337, ...expertArc(54) },
-      // Tim 6: Sosial & Hukum
-      { id: 'ahli_sosial_hukum_pro', name: 'Sosial/Hukum (Pro)', role: 'Ahli Sosial Pro', color: 0x2dd4bf, robe: 0x115e59, ...expertArc(67) },
-      { id: 'ahli_sosial_hukum_pimpinan', name: 'Ketua Tim Sosial', role: 'Panel Ahli Sosial/Hukum', color: 0xf97316, robe: 0x9a3412, ...expertArc(75) },
-      { id: 'ahli_sosial_hukum_kontra', name: 'Sosial/Hukum (Kontra)', role: 'Ahli Sosial Kontra', color: 0xf43f5e, robe: 0x881337, ...expertArc(83) },
+      // 7. Barisan Luar — 6 Tim Ahl al-Khibrah (3 kursi sejajar di R = 18.2: Pro, Ketua Tim di tengah, Kontra)
+      ...[
+        [-70, 'medis', 'Medis'],
+        [-42, 'ekonomi', 'Ekonomi'],
+        [-14, 'teknologi', 'Teknologi'],
+        [14, 'statistik', 'Statistik'],
+        [42, 'sains_falak', 'Sains/Falak'],
+        [70, 'sosial_hukum', 'Sosial/Hukum'],
+      ].flatMap(([deg, code, lbl]) => [
+        { id: `ahli_${code}_pro`, name: `${lbl} (Pro)`, role: `Ahli ${lbl} Pro`, color: 0x5eead4, robe: 0x114b46, ...expertArc(deg - 6, 18.2) },
+        { id: `ahli_${code}_pimpinan`, name: `Ketua Tim ${lbl}`, role: `Tim Ahli ${lbl}`, color: 0xfb923c, robe: 0x582c12, ...expertArc(deg, 18.2) },
+        { id: `ahli_${code}_kontra`, name: `${lbl} (Kontra)`, role: `Ahli ${lbl} Kontra`, color: 0xfda4af, robe: 0x5e1929, ...expertArc(deg + 6, 18.2) },
+      ]),
     ];
 
     const agentMap = {};
     const clickableMeshes = [];
 
     function createAgentStation(cfg) {
+      const isLead = cfg.name.startsWith('Ketua') || ['pimpinan', 'pembina', 'notulis', 'asisten_peninjau'].includes(cfg.id);
       const group = new THREE.Group();
       group.position.set(...cfg.pos);
       group.rotation.y = cfg.rotY;
+      group.scale.setScalar(isLead ? 0.90 : 0.78);
 
-      // Emerald Leather Executive Chair with Walnut Frame
-      const seat = new THREE.Mesh(new THREE.BoxGeometry(0.92, 0.14, 0.82), emeraldLeatherMat);
+      // Executive Chair with Walnut Wood & Gold Top Rail
+      const seat = new THREE.Mesh(new THREE.BoxGeometry(0.92, 0.14, 0.82), walnutMat);
       seat.position.y = 0.5;
       seat.castShadow = true;
       group.add(seat);
 
-      const back = new THREE.Mesh(new THREE.BoxGeometry(0.92, 1.0, 0.14), emeraldLeatherMat);
+      const back = new THREE.Mesh(new THREE.BoxGeometry(0.92, 1.0, 0.14), walnutMat);
       back.position.set(0, 0.98, -0.36);
       back.castShadow = true;
       group.add(back);
+
+      const backRail = new THREE.Mesh(new THREE.BoxGeometry(0.96, 0.07, 0.16), brassMat);
+      backRail.position.set(0, 1.50, -0.36);
+      group.add(backRail);
 
       const armL = new THREE.Mesh(new THREE.BoxGeometry(0.1, 0.22, 0.72), walnutMat);
       armL.position.set(-0.46, 0.68, -0.02);
@@ -813,7 +921,7 @@
       armR.position.x = 0.46;
       group.add(armR);
 
-      // Walnut Conference Desk with Brass Trim
+      // Walnut Conference Desk with Brass Trim (per kursi)
       const desk = new THREE.Mesh(new THREE.BoxGeometry(1.55, 0.8, 0.62), walnutMat);
       desk.position.set(0, 0.4, 0.8);
       desk.castShadow = true;
@@ -824,7 +932,13 @@
       deskTrim.position.set(0, 0.81, 0.8);
       group.add(deskTrim);
 
-      // Small open kitab + desk microphone
+      const stripMat = new THREE.MeshStandardMaterial({
+        color: cfg.color, emissive: cfg.color, emissiveIntensity: isLead ? 0.65 : 0.4
+      });
+      const strip = new THREE.Mesh(new THREE.BoxGeometry(1.38, 0.07, 0.06), stripMat);
+      strip.position.set(0, 0.72, 1.12);
+      group.add(strip);
+
       const kitab = new THREE.Mesh(
         new THREE.BoxGeometry(0.42, 0.04, 0.3),
         new THREE.MeshStandardMaterial({ color: 0xfef3c7, roughness: 0.7 })
@@ -837,16 +951,8 @@
       mic.rotation.x = -0.35;
       group.add(mic);
 
-      // Glowing Wing Indicator Strip
-      const stripMat = new THREE.MeshStandardMaterial({
-        color: cfg.color, emissive: cfg.color, emissiveIntensity: 0.4
-      });
-      const strip = new THREE.Mesh(new THREE.BoxGeometry(1.38, 0.07, 0.06), stripMat);
-      strip.position.set(0, 0.72, 1.12);
-      group.add(strip);
-
-      // Stylized Seated Scholar Avatar (Robe + Head + Turban/Cap)
-      const robeMat = new THREE.MeshStandardMaterial({ color: cfg.robe, roughness: 0.65 });
+      // Stylized Seated Scholar Avatar (Matte Velvet/Wool Robe + Head + Turban/Cap)
+      const robeMat = new THREE.MeshStandardMaterial({ color: cfg.robe, roughness: 0.78, metalness: 0.05 });
       const torso = new THREE.Mesh(new THREE.CylinderGeometry(0.27, 0.36, 0.82, 18), robeMat);
       torso.position.set(0, 0.98, 0.02);
       torso.castShadow = true;
@@ -864,7 +970,7 @@
       clickableMeshes.push(head);
       group.add(head);
 
-      // Subtle white imamah/peci cap
+      // Subtle white imamah/peci cap (+ imamah wrap for Ketua/Pimpinan)
       const cap = new THREE.Mesh(
         new THREE.CylinderGeometry(0.21, 0.23, 0.14, 18),
         new THREE.MeshStandardMaterial({ color: 0xfef9ef, roughness: 0.7 })
@@ -872,9 +978,21 @@
       cap.position.set(0, 1.72, 0.04);
       group.add(cap);
 
+      if (isLead) {
+        const imamah = new THREE.Mesh(
+          new THREE.TorusGeometry(0.21, 0.045, 10, 22),
+          new THREE.MeshStandardMaterial({ color: cfg.color, roughness: 0.5 })
+        );
+        imamah.rotation.x = Math.PI / 2;
+        imamah.position.set(0, 1.71, 0.04);
+        group.add(imamah);
+      }
+
       // Nameplate (CSS2D)
+      const hexColor = '#' + cfg.color.toString(16).padStart(6, '0');
       const nameDiv = document.createElement('div');
       nameDiv.className = 'agent-label';
+      nameDiv.style.borderColor = hexColor;
       nameDiv.textContent = cfg.name;
       const nameObj = new CSS2DObject(nameDiv);
       nameObj.position.set(0, 2.04, 0.04);
@@ -889,10 +1007,71 @@
       group.add(bubbleObj);
 
       scene.add(group);
-      agentMap[cfg.id] = { cfg, group, head, cap, stripMat, bubbleDiv };
+      agentMap[cfg.id] = { cfg, group, head, cap, stripMat, nameDiv, bubbleDiv };
     }
 
     AGENTS.forEach(createAgentStation);
+
+    // 7. Team Group Labels (tampil saat kamera jauh agar nama tidak menumpuk; klik untuk zoom ke tim)
+    const TEAM_META = [
+      { id: 'podium', label: 'Podium Pimpinan (4)', color: '#d4af37', match: (id) => ['pembina', 'pimpinan', 'notulis', 'asisten_peninjau'].includes(id) },
+      { id: 'tafsir', label: 'Tim Tafsir (4)', color: '#38bdf8', match: (id) => id.startsWith('tafsir') },
+      { id: 'hadits', label: 'Tim Hadits (8)', color: '#0ea5e9', match: (id) => id.startsWith('hadits') },
+      { id: 'medis', label: 'Tim Ahli Medis (3)', color: '#f97316', match: (id) => id.startsWith('ahli_medis_') },
+      { id: 'ekonomi', label: 'Tim Ahli Ekonomi (3)', color: '#f97316', match: (id) => id.startsWith('ahli_ekonomi_') },
+      { id: 'teknologi', label: 'Tim Ahli Teknologi (3)', color: '#f97316', match: (id) => id.startsWith('ahli_teknologi_') },
+      { id: 'metodologi', label: 'Metodologi & Ukur (3)', color: '#e879f9', match: (id) => ['pimpinan_metodologi', 'fatwa_kontemporer', 'pengukuran'].includes(id) },
+      { id: 'ushul', label: 'Tim Ushul Fiqh (5)', color: '#f59e0b', match: (id) => id.startsWith('ushul') },
+      { id: 'statistik', label: 'Tim Ahli Statistik (3)', color: '#f97316', match: (id) => id.startsWith('ahli_statistik_') },
+      { id: 'sains_falak', label: 'Tim Ahli Sains/Falak (3)', color: '#f97316', match: (id) => id.startsWith('ahli_sains_falak_') },
+      { id: 'sosial_hukum', label: 'Tim Ahli Sosial/Hukum (3)', color: '#f97316', match: (id) => id.startsWith('ahli_sosial_hukum_') },
+      { id: 'syafii', label: 'Tim Mazhab Syafi\'i (8)', color: '#10b981', match: (id) => id.startsWith('syafii') },
+      { id: 'hanafi', label: 'Tim Mazhab Hanafi (6)', color: '#059669', match: (id) => id.startsWith('hanafi') },
+      { id: 'maliki', label: 'Tim Mazhab Maliki (6)', color: '#14b8a6', match: (id) => id.startsWith('maliki') },
+      { id: 'hanbali', label: 'Tim Mazhab Hanbali (6)', color: '#34d399', match: (id) => id.startsWith('hanbali') },
+    ];
+
+    let focusedTeamId = null;
+    let cameraAnim = null;
+
+    const teamGroups = TEAM_META.map((meta) => {
+      const members = Object.values(agentMap).filter((a) => meta.match(a.cfg.id));
+      const cx = members.reduce((s, m) => s + m.cfg.pos[0], 0) / (members.length || 1);
+      const cz = members.reduce((s, m) => s + m.cfg.pos[2], 0) / (members.length || 1);
+      const cy = members[0] ? members[0].cfg.pos[1] : 0;
+      const rotY = members[0] ? members[0].cfg.rotY : Math.PI;
+      members.forEach((m) => { m.teamId = meta.id; });
+
+      const div = document.createElement('div');
+      div.className = 'team-label';
+      div.style.borderColor = meta.color;
+      div.textContent = meta.label;
+      div.title = 'Klik untuk zoom ke tim ini';
+      div.addEventListener('click', (ev) => {
+        ev.stopPropagation();
+        focusTeam(meta.id);
+      });
+      const obj = new CSS2DObject(div);
+      obj.position.set(cx, cy + 2.55, cz);
+      scene.add(obj);
+
+      return { ...meta, members, center: new THREE.Vector3(cx, cy + 1.0, cz), rotY, div };
+    });
+
+    function focusTeam(teamId) {
+      const tg = teamGroups.find((g) => g.id === teamId);
+      if (!tg) return;
+      focusedTeamId = teamId;
+      const dist = tg.members.length >= 6 ? 10.5 : 8.2;
+      const camPos = new THREE.Vector3(
+        tg.center.x + Math.sin(tg.rotY) * dist,
+        tg.center.y + 4.2,
+        tg.center.z + Math.cos(tg.rotY) * dist
+      );
+      cameraAnim = { pos: camPos, target: tg.center.clone() };
+    }
+
+    controls.addEventListener('start', () => { cameraAnim = null; });
     drawScreen('Zakat Fitrah', 'Siap Musyawarah', 'Pimpinan Musyawarah', 'Ketik topik fiqh di bawah lalu klik "Mulai Musyawarah" untuk menjalankan sidang 45 agent secara langsung.', 0, 12);
 
     // 7. Playback & Live API Integration
@@ -1361,8 +1540,11 @@
     document.getElementById('btn-next').addEventListener('click', () => { stopAutoPlay(); renderStep(currentStep + 1); });
     btnPlay.addEventListener('click', () => { isPlaying ? stopAutoPlay() : startAutoPlay(); });
     document.getElementById('btn-reset').addEventListener('click', () => {
-      camera.position.set(0, 11.4, 20.8);
-      controls.target.set(0, 1.8, 0.5);
+      focusedTeamId = null;
+      cameraAnim = {
+        pos: new THREE.Vector3(0, 14.5, 25.5),
+        target: new THREE.Vector3(0, 1.5, 1.0),
+      };
     });
 
     document.getElementById('btn-pdf').addEventListener('click', async () => {
@@ -1416,14 +1598,36 @@
     function animate() {
       requestAnimationFrame(animate);
       const t = clock.getElapsedTime();
-      if (session && session.steps[currentStep]) {
-        const active = agentMap[session.steps[currentStep].agentId];
+      const activeId = (session && session.steps[currentStep]) ? session.steps[currentStep].agentId : null;
+      if (activeId) {
+        const active = agentMap[activeId];
         if (active) {
           const dy = Math.sin(t * 5) * 0.025;
           active.head.position.y = 1.56 + dy;
           active.cap.position.y = 1.72 + dy;
         }
       }
+
+      if (cameraAnim) {
+        camera.position.lerp(cameraAnim.pos, 0.09);
+        controls.target.lerp(cameraAnim.target, 0.09);
+        if (camera.position.distanceTo(cameraAnim.pos) < 0.08 && controls.target.distanceTo(cameraAnim.target) < 0.08) {
+          cameraAnim = null;
+        }
+      }
+
+      // Tampilkan Label Tim saat kamera jauh, dan tampilkan nama individu saat di-zoom / dekat (khusus podium selalu tampil)
+      for (const tg of teamGroups) {
+        const isPodium = tg.id === 'podium';
+        const camDist = camera.position.distanceTo(tg.center);
+        const showMembers = isPodium || (focusedTeamId === tg.id && camDist < 20) || camDist < 13.5;
+        tg.div.classList.toggle('hidden-label', showMembers);
+        for (const m of tg.members) {
+          const isSpeaking = m.cfg.id === activeId && m.bubbleDiv.classList.contains('visible');
+          m.nameDiv.classList.toggle('hidden-label', !(showMembers || isSpeaking));
+        }
+      }
+
       controls.update();
       renderer.render(scene, camera);
       labelRenderer.render(scene, camera);
