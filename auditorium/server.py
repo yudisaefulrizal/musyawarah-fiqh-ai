@@ -21,7 +21,7 @@ import threading
 import time
 import urllib.parse
 from concurrent.futures import ThreadPoolExecutor, as_completed
-from datetime import datetime
+from datetime import datetime, timedelta
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 
 BASE_DIR = os.path.dirname(os.path.abspath(__file__))
@@ -65,6 +65,17 @@ _load_env_file(os.path.join(WORKSPACE_ROOT, ".env"))
 
 # 1 = agy, 2 = Claude Code (login langganan di PC ini)
 AI_PROVIDER = "claude" if os.environ.get("AI_PROVIDER") == "2" else "agy"
+
+def _env_int(name: str, default: int) -> int:
+    try:
+        return max(0, int(os.environ.get(name, str(default)).strip()))
+    except Exception:
+        return default
+
+
+DAILY_LIMIT = _env_int("DAILY_LIMIT", 5)
+COOLDOWN_MINUTES = _env_int("COOLDOWN_MINUTES", 0)
+QUOTA_FILE = os.path.join(LOG_DIR, "daily_quota.json")
 
 AGY_BIN = os.environ.get("AGY_BIN") or shutil.which("agy") or os.path.expanduser("~/.local/bin/agy")
 CLAUDE_BIN = shutil.which("claude") or os.path.expanduser("~/.local/bin/claude")
@@ -192,6 +203,66 @@ class MusyawarahQueueManager:
             pos = self._queue_position_locked(jid)
             return self._summarize(job, pos)
 
+    def _load_quota_locked(self) -> dict:
+        today = datetime.now().strftime("%Y-%m-%d")
+        data = {"date": today, "used": 0, "last_started_at": 0.0}
+        if os.path.isfile(QUOTA_FILE):
+            try:
+                with open(QUOTA_FILE, "r", encoding="utf-8") as f:
+                    loaded = json.load(f)
+                if isinstance(loaded, dict) and loaded.get("date") == today:
+                    data["used"] = max(0, int(loaded.get("used", 0)))
+                    data["last_started_at"] = float(loaded.get("last_started_at", 0.0))
+            except Exception:
+                pass
+        return data
+
+    def _save_quota_locked(self, data: dict):
+        try:
+            with open(QUOTA_FILE, "w", encoding="utf-8") as f:
+                json.dump(data, f, ensure_ascii=False, indent=2)
+        except Exception as exc:
+            logger.warning("Gagal menyimpan kuota harian: %s", exc)
+
+    def _quota_status_locked(self) -> dict:
+        now_dt = datetime.now()
+        next_midnight = (now_dt + timedelta(days=1)).replace(hour=0, minute=0, second=0, microsecond=0)
+        reset_in_sec = max(0, int((next_midnight - now_dt).total_seconds()))
+        data = self._load_quota_locked()
+        used = data["used"]
+        limit = DAILY_LIMIT
+        remaining = max(0, limit - used) if limit > 0 else None
+
+        cooldown_rem = 0
+        if COOLDOWN_MINUTES > 0 and data["last_started_at"] > 0:
+            elapsed = time.time() - data["last_started_at"]
+            cooldown_rem = max(0, int(COOLDOWN_MINUTES * 60 - elapsed))
+
+        reason = ""
+        if limit > 0 and used >= limit:
+            h, rem_m = divmod(reset_in_sec // 60, 60)
+            reason = f"Batas harian ({limit}x/hari) sudah tercapai. Reset otomatis dalam {h}j {rem_m}m (pukul 00:00)."
+        elif cooldown_rem > 0:
+            m, s = divmod(cooldown_rem, 60)
+            reason = f"Cooldown antar sidang aktif. Tunggu {m}m {s}d lagi."
+
+        return {
+            "date": data["date"],
+            "used": used,
+            "limit": limit,
+            "remaining": remaining,
+            "reset_at": "00:00",
+            "reset_in_seconds": reset_in_sec,
+            "cooldown_minutes": COOLDOWN_MINUTES,
+            "cooldown_remaining_seconds": cooldown_rem,
+            "can_start": not reason,
+            "reason": reason,
+        }
+
+    def get_quota_status(self) -> dict:
+        with self._lock:
+            return self._quota_status_locked()
+
     def enqueue(self, topic: str, ar_query: str = ""):
         clean_topic = (topic or "").strip() or "Hukum Rokok"
         clean_ar = (ar_query or "").strip()
@@ -201,7 +272,16 @@ class MusyawarahQueueManager:
                 job = self._jobs[jid]
                 if job["status"] in ("queued", "running") and job["topic"].lower() == topic_key:
                     pos = self._queue_position_locked(jid)
-                    return self._summarize(job, pos), True
+                    return self._summarize(job, pos), True, ""
+
+            quota = self._quota_status_locked()
+            if not quota["can_start"]:
+                return None, False, quota["reason"]
+
+            qdata = self._load_quota_locked()
+            qdata["used"] += 1
+            qdata["last_started_at"] = time.time()
+            self._save_quota_locked(qdata)
 
             self._counter += 1
             jid = f"topik-{self._counter:03d}"
@@ -224,7 +304,7 @@ class MusyawarahQueueManager:
             self._order.append(jid)
             self._fifo.put(jid)
             pos = self._queue_position_locked(jid)
-            return self._summarize(job, pos), False
+            return self._summarize(job, pos), False, ""
 
     def _queue_position_locked(self, jid):
         if jid == self._active_job_id:
@@ -291,6 +371,7 @@ class MusyawarahQueueManager:
             "active": active,
             "queued": queued,
             "completed": dedup_completed + archive_items,
+            "quota": self.get_quota_status(),
         }
 
     def subscribe(self, job_id: str):
@@ -1949,10 +2030,18 @@ class AuditoriumHandler(SimpleHTTPRequestHandler):
                 self._send_json({"error": "Topik tidak boleh kosong."}, status=400)
                 return
             ar_q = str(payload.get("ar_query", "")).strip()
-            job_summary, already_exists = QUEUE_MANAGER.enqueue(topic, ar_q)
+            job_summary, already_exists, limit_err = QUEUE_MANAGER.enqueue(topic, ar_q)
+            if limit_err:
+                self._send_json({
+                    "error": limit_err,
+                    "quota": QUEUE_MANAGER.get_quota_status(),
+                    "queue": QUEUE_MANAGER.get_snapshot(),
+                }, status=429)
+                return
             self._send_json({
                 "job": job_summary,
                 "already_exists": already_exists,
+                "quota": QUEUE_MANAGER.get_quota_status(),
                 "queue": QUEUE_MANAGER.get_snapshot(),
             })
             return

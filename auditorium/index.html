@@ -363,6 +363,10 @@
       <h3>Daftar Tema &amp; Antrian</h3>
       <button class="queue-toggle" id="btn-toggle-queue" title="Sembunyikan / Tampilkan Daftar">Minimize</button>
     </div>
+    <div id="quota-status" style="font-size:11px; color:#fcd34d; background:rgba(212,175,55,0.1); border:1px solid rgba(212,175,55,0.28); border-radius:8px; padding:5px 9px; margin-bottom:8px; display:flex; justify-content:space-between; align-items:center;">
+      <span>Kuota Harian: -</span>
+      <span>Reset 00:00</span>
+    </div>
     <div class="queue-scroll">
       <div>
         <div class="queue-section-title">
@@ -1264,6 +1268,38 @@
       countCompleted.textContent = String(completed.length);
       const mtabCount = document.getElementById('mtab-q-count');
       if (mtabCount) mtabCount.textContent = String((active ? 1 : 0) + queued.length + completed.length);
+
+      const quota = data.quota;
+      const quotaEl = document.getElementById('quota-status');
+      const startBtn = document.getElementById('btn-start');
+      if (quota && quotaEl) {
+        const sec = quota.reset_in_seconds || 0;
+        const h = Math.floor(sec / 3600);
+        const m = Math.floor((sec % 3600) / 60);
+        const resetTxt = `Reset ${h}j ${m}m`;
+        if (quota.limit > 0) {
+          const exhausted = !quota.can_start;
+          quotaEl.style.color = exhausted ? '#fca5a5' : '#fcd34d';
+          quotaEl.style.borderColor = exhausted ? 'rgba(239,68,68,0.45)' : 'rgba(212,175,55,0.28)';
+          quotaEl.style.background = exhausted ? 'rgba(127,29,29,0.28)' : 'rgba(212,175,55,0.1)';
+          let rightTxt = resetTxt;
+          if (quota.cooldown_remaining_seconds > 0) {
+            const cm = Math.floor(quota.cooldown_remaining_seconds / 60);
+            const cs = quota.cooldown_remaining_seconds % 60;
+            rightTxt = `Jeda ${cm}m ${cs}d`;
+          }
+          quotaEl.innerHTML = `<span>Kuota: <b>${quota.used}/${quota.limit}</b> hari ini</span><span>${rightTxt}</span>`;
+          if (startBtn) {
+            startBtn.disabled = exhausted;
+            startBtn.style.opacity = exhausted ? '0.55' : '1';
+            startBtn.textContent = exhausted
+              ? (quota.cooldown_remaining_seconds > 0 ? 'Cooldown...' : `Batas ${quota.limit}/Hari`)
+              : 'Mulai Musyawarah';
+          }
+        } else {
+          quotaEl.innerHTML = '<span>Kuota Harian: Tanpa Batas</span><span>-</span>';
+        }
+      }
 
       if (active) {
         const isWatching = watchedJobId === active.id;
