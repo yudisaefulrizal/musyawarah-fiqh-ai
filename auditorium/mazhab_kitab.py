@@ -49,6 +49,7 @@ KITAB = {
         "hanbali_zad": ("Zad al-Mustaqni' (al-Hajjawi)", "03_Zad-al-Mustaqni_al-Hajjawi_md"),
         "hanbali_raudh": ("Al-Raudh al-Murbi' (al-Buhuti)", "04_Al-Raudh-al-Murbi_al-Buhuti_md"),
         "hanbali_kasyaf": ("Kasyaf al-Qina' (al-Buhuti)", "05_Kasyaf-al-Qina_al-Buhuti_md"),
+        "hanbali_iqtidha": ("Iqtidha' al-Shirath (Ibn Taymiyyah)", "06_Iqtidha-al-Shirath_Ibn-Taymiyyah_md"),
     },
 }
 
