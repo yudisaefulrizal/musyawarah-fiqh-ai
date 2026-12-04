@@ -30,6 +30,7 @@ KITAB_ROOT = os.path.join(WORKSPACE_ROOT, "kitab-rujukan-inti")
 AGENT_ROOT = os.path.join(WORKSPACE_ROOT, "agent")
 LOG_DIR = os.path.join(BASE_DIR, "logs")
 LOG_FILE = os.path.join(LOG_DIR, "musyawarah.log")
+MASUKAN_FILE = os.path.join(LOG_DIR, "masukan.json")
 os.makedirs(LOG_DIR, exist_ok=True)
 
 logger = logging.getLogger("musyawarah")
@@ -1866,6 +1867,11 @@ class AuditoriumHandler(SimpleHTTPRequestHandler):
             self._send_json(list_all_kitabs())
             return
 
+        if parsed.path == "/api/masukan":
+            items = _read_json_file(MASUKAN_FILE, [])
+            self._send_json({"items": items if isinstance(items, list) else []})
+            return
+
         if parsed.path == "/api/logs":
             qs = urllib.parse.parse_qs(parsed.query)
             try:
@@ -2121,6 +2127,32 @@ class AuditoriumHandler(SimpleHTTPRequestHandler):
             with open(KITAB_REQUESTS_FILE, "w", encoding="utf-8") as f:
                 json.dump(reqs, f, ensure_ascii=False, indent=2)
             self._send_json({"ok": True, "request": req_item, "data": list_all_kitabs()})
+            return
+
+        if parsed.path == "/api/masukan":
+            payload = self._read_json_body()
+            name = str(payload.get("name", "")).strip()[:100]
+            category = str(payload.get("category", "")).strip()[:80] or "Lainnya"
+            subject = str(payload.get("subject", "")).strip()[:200]
+            message = str(payload.get("message", "")).strip()[:4000]
+            if not subject or not message:
+                self._send_json({"error": "Subjek dan isi masukan wajib diisi."}, status=400)
+                return
+            items = _read_json_file(MASUKAN_FILE, [])
+            if not isinstance(items, list):
+                items = []
+            item = {
+                "id": f"fb-{int(time.time() * 1000)}",
+                "name": name or "Anonim",
+                "category": category,
+                "subject": subject,
+                "message": message,
+                "created_at": datetime.now().strftime("%Y-%m-%d %H:%M"),
+            }
+            items.insert(0, item)
+            with open(MASUKAN_FILE, "w", encoding="utf-8") as f:
+                json.dump(items, f, ensure_ascii=False, indent=2)
+            self._send_json({"ok": True, "item": item, "items": items})
             return
 
         self.send_error(404, "Not Found")

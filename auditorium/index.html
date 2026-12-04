@@ -294,7 +294,7 @@
       #topic-input { flex: 1 1 100%; min-width: 0; }
       #ar-input { flex: 1 1 42%; min-width: 0; }
       #btn-start { flex: 1 1 45%; padding: 8px 10px; font-size: 12px; }
-      #btn-prev, #btn-play, #btn-next, #btn-reset, #btn-pdf {
+      #btn-play, #btn-reset {
         flex: 1 1 auto; padding: 7px 8px; font-size: 11px;
       }
       .speech-bubble { max-width: 190px; font-size: 10.5px; padding: 7px 9px; }
@@ -348,6 +348,8 @@
       <span><i class="dot" style="background:#10b981"></i>4 Mazhab</span>
       <span><i class="dot" style="background:#c084fc"></i>Dewan Metodologi</span>
       <a href="/kitab.html" style="margin-left:4px;text-decoration:none;background:#d4af37;color:#1c140d;font-weight:700;padding:4px 10px;border-radius:7px;font-size:11px;">📚 Daftar Kitab</a>
+      <a href="/masukan.html" style="text-decoration:none;background:#3b2c20;color:#fef3c7;border:1px solid #574230;font-weight:700;padding:4px 10px;border-radius:7px;font-size:11px;">💬 Masukan</a>
+      <a href="/privacy.html" style="text-decoration:none;background:#3b2c20;color:#fef3c7;border:1px solid #574230;font-weight:700;padding:4px 10px;border-radius:7px;font-size:11px;">🛡️ Privasi</a>
     </div>
   </div>
 
@@ -356,6 +358,8 @@
     <button class="mobile-tab-btn" data-mtab="queue">📋 Antrian (<span id="mtab-q-count">0</span>)</button>
     <button class="mobile-tab-btn" data-mtab="detail">📜 Detail</button>
     <a href="/kitab.html" class="mobile-tab-btn" style="text-decoration:none;flex:0.85;">📚 Kitab</a>
+    <a href="/masukan.html" class="mobile-tab-btn" style="text-decoration:none;flex:0.95;">💬 Masukan</a>
+    <a href="/privacy.html" class="mobile-tab-btn" style="text-decoration:none;flex:0.85;">🛡️ Privasi</a>
   </div>
 
   <div class="queue-panel" id="queue-panel">
@@ -418,11 +422,8 @@
       <input id="topic-input" type="text" placeholder="input topik disini" />
       <input id="ar-input" type="text" placeholder="Kata kunci Arab (opsional)" />
       <button class="emerald" id="btn-start">Mulai Musyawarah</button>
-      <button class="secondary" id="btn-prev">◀</button>
-      <button class="secondary" id="btn-play">⏸ Pause</button>
-      <button class="secondary" id="btn-next">▶</button>
+      <button class="secondary" id="btn-play" style="display: none;">▶ Lanjut</button>
       <button class="secondary" id="btn-reset">Reset Kamera</button>
-      <button id="btn-pdf" title="Unduh Karya Tulis Akhir dalam format PDF Artikel Jurnal">📄 PDF Jurnal</button>
     </div>
   </div>
 
@@ -1138,10 +1139,23 @@
         .join('');
     }
 
+    function updatePlayButtonVisibility() {
+      const hasSteps = Boolean(session && session.steps && session.steps.length > 0);
+      btnPlay.style.display = (isPlaying || hasSteps) ? '' : 'none';
+    }
+
     function startAutoPlay() {
+      if (!session || !session.steps || session.steps.length === 0) {
+        stopAutoPlay();
+        return;
+      }
       stopAutoPlay();
+      if (currentStep >= session.steps.length - 1) {
+        currentStep = -1;
+      }
       isPlaying = true;
       btnPlay.textContent = '⏸ Pause';
+      updatePlayButtonVisibility();
       timer = setInterval(() => {
         if (!session) return;
         if (currentStep < session.steps.length - 1) {
@@ -1157,6 +1171,7 @@
       btnPlay.textContent = '▶ Lanjut';
       if (timer) clearInterval(timer);
       timer = null;
+      updatePlayButtonVisibility();
     }
 
     let activeEventSource = null;
@@ -1228,6 +1243,7 @@
         } else if (msg.type === 'result') {
           session.steps.push(msg.step);
           renderStep(session.steps.length - 1);
+          updatePlayButtonVisibility();
         } else if (msg.type === 'done') {
           activeEventSource.close();
           activeEventSource = null;
@@ -1573,8 +1589,6 @@
 
     document.getElementById('btn-start').addEventListener('click', startMusyawarah);
     document.getElementById('topic-input').addEventListener('keydown', (e) => { if (e.key === 'Enter') startMusyawarah(); });
-    document.getElementById('btn-prev').addEventListener('click', () => { stopAutoPlay(); renderStep(currentStep - 1); });
-    document.getElementById('btn-next').addEventListener('click', () => { stopAutoPlay(); renderStep(currentStep + 1); });
     btnPlay.addEventListener('click', () => { isPlaying ? stopAutoPlay() : startAutoPlay(); });
     document.getElementById('btn-reset').addEventListener('click', () => {
       focusedTeamId = null;
@@ -1582,19 +1596,6 @@
         pos: new THREE.Vector3(0, 14.5, 25.5),
         target: new THREE.Vector3(0, 1.5, 1.0),
       };
-    });
-
-    document.getElementById('btn-pdf').addEventListener('click', async () => {
-      const btn = document.getElementById('btn-pdf');
-      const oldTxt = btn.textContent;
-      btn.textContent = '⏳ Membuat PDF...';
-      try {
-        await downloadPdfForFolder(lastResultFolder);
-      } catch (err) {
-        alert('Gagal mengunduh PDF: ' + err.message);
-      } finally {
-        btn.textContent = oldTxt;
-      }
     });
 
     // Click any scholar in 3D to jump to their turn

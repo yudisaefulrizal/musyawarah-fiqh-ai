@@ -36,43 +36,13 @@
     .nav-btn.primary { background: #d4af37; color: #1c140d; border-color: #fef3c7; }
     .nav-btn:hover { opacity: 0.92; }
 
-    /* Layout Grid */
-    .main-grid { display: grid; grid-template-columns: 360px 1fr; gap: 16px; align-items: start; }
     .card {
       background: rgba(24, 18, 13, 0.92);
       border: 1px solid rgba(212, 175, 55, 0.35);
       border-radius: 14px; padding: 14px 16px;
       box-shadow: 0 10px 28px rgba(0,0,0,0.45);
     }
-    .card h2 { font-size: 14.5px; color: #fef3c7; margin-bottom: 10px; }
     .muted { font-size: 11.5px; color: #cbbba6; line-height: 1.45; }
-
-    /* Forms */
-    .tabs { display: flex; gap: 6px; margin-bottom: 12px; }
-    .tab-btn {
-      flex: 1; padding: 8px 10px; font-size: 12px; font-weight: 700;
-      border-radius: 8px; cursor: pointer;
-      background: #271d15; color: #cbbba6; border: 1px solid #574230;
-    }
-    .tab-btn.active { background: #d4af37; color: #1c140d; border-color: #fef3c7; }
-    .form-group { margin-bottom: 10px; }
-    .form-group label { display: block; font-size: 11.5px; color: #e7decb; margin-bottom: 4px; font-weight: 600; }
-    .form-group input, .form-group select, .form-group textarea {
-      width: 100%; background: #271d15; border: 1px solid #574230; color: #fef3c7;
-      padding: 9px 11px; border-radius: 8px; font-size: 13px; font-family: inherit; outline: none;
-    }
-    .form-group input:focus, .form-group select:focus, .form-group textarea:focus { border-color: #d4af37; }
-    .form-group textarea { min-height: 70px; resize: vertical; }
-    .btn-submit {
-      width: 100%; padding: 10px 14px; border-radius: 9px; border: none;
-      background: #059669; color: #ecfdf5; font-size: 13px; font-weight: 700; cursor: pointer;
-    }
-    .btn-submit:disabled { opacity: 0.6; cursor: not-allowed; }
-    .status-msg {
-      margin-top: 10px; padding: 8px 10px; border-radius: 8px; font-size: 12px; display: none;
-    }
-    .status-msg.ok { display: block; background: rgba(16, 185, 129, 0.18); border: 1px solid #10b981; color: #6ee7b7; }
-    .status-msg.err { display: block; background: rgba(239, 68, 68, 0.18); border: 1px solid #ef4444; color: #fca5a5; }
 
     /* Filters & Stats */
     .toolbar { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; justify-content: space-between; margin-bottom: 12px; }
@@ -81,9 +51,10 @@
       background: rgba(212, 175, 55, 0.15); border: 1px solid rgba(212, 175, 55, 0.4); color: #fef3c7;
     }
     .search-input {
-      flex: 1; min-width: 200px; background: #271d15; border: 1px solid #574230; color: #fef3c7;
+      flex: 1; min-width: 220px; background: #271d15; border: 1px solid #574230; color: #fef3c7;
       padding: 8px 12px; border-radius: 8px; font-size: 13px; outline: none;
     }
+    .search-input:focus { border-color: #d4af37; }
     .cat-pills { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 14px; }
     .cat-pill {
       padding: 5px 10px; border-radius: 999px; font-size: 11px; font-weight: 600; cursor: pointer;
@@ -112,20 +83,8 @@
     }
     .badge.warn { background: rgba(245, 158, 11, 0.18); color: #fcd34d; border-color: rgba(245, 158, 11, 0.4); }
 
-    /* Requests */
-    .req-list { display: flex; flex-direction: column; gap: 8px; margin-top: 12px; }
-    .req-item {
-      background: rgba(39, 29, 21, 0.85); border: 1px solid rgba(212, 175, 55, 0.25);
-      border-radius: 9px; padding: 8px 10px; display: flex; justify-content: space-between; gap: 8px; align-items: flex-start;
-    }
-    .req-del {
-      background: #7f1d1d; color: #fee2e2; border: 1px solid #ef4444;
-      border-radius: 6px; padding: 3px 7px; font-size: 10.5px; cursor: pointer;
-    }
-
     @media (max-width: 900px) {
       body { padding: 10px; }
-      .main-grid { grid-template-columns: 1fr; }
       .kitab-grid { grid-template-columns: 1fr; }
     }
   </style>
@@ -135,107 +94,27 @@
     <div class="top-nav">
       <div>
         <h1>📚 Daftar Kitab Rujukan — Majlis al-Fiqh</h1>
-        <p>Kelola, unggah, atau ajukan penambahan kitab rujukan agar otomatis terformat dan terindeks ke sistem</p>
+        <p>Katalog read-only daftar kitab rujukan yang terindeks pada sistem Majlis al-Fiqh</p>
       </div>
       <div class="nav-links">
         <a href="/" class="nav-btn primary">🏛️ Kembali ke Auditorium 3D</a>
+        <a href="/masukan.html" class="nav-btn">💬 Masukan</a>
+        <a href="/privacy.html" class="nav-btn">🛡️ Privasi &amp; Disclaimer</a>
       </div>
     </div>
 
-    <div class="main-grid">
-      <!-- Left: Upload & Request Forms -->
-      <div class="card">
-        <div class="tabs">
-          <button class="tab-btn active" data-form="upload">⬆️ Upload Kitab</button>
-          <button class="tab-btn" data-form="request">📝 Minta Tambah</button>
-        </div>
-
-        <form id="form-upload">
-          <p class="muted" style="margin-bottom:10px;">
-            Unggah file kitab (<code>.md</code>, <code>.txt</code>, <code>.html</code>, atau <code>.pdf</code>). Sistem akan otomatis membuat kartu bibliografi, memformat halaman, dan mengindeks ke database pencarian kitab.
-          </p>
-          <div class="form-group">
-            <label for="up-cat">Kategori Kitab</label>
-            <select id="up-cat" required>
-              <option value="kitab-tafsir">Kitab Tafsir</option>
-              <option value="kitab-hadits-utama">Kitab Hadits Utama</option>
-              <option value="kitab-mazhab-syafii">Mazhab Syafi'i</option>
-              <option value="kitab-mazhab-hanafi">Mazhab Hanafi</option>
-              <option value="kitab-mazhab-maliki">Mazhab Maliki</option>
-              <option value="kitab-mazhab-hanbali">Mazhab Hanbali</option>
-            </select>
-          </div>
-          <div class="form-group">
-            <label for="up-title">Judul Kitab</label>
-            <input id="up-title" type="text" placeholder="Contoh: Fathul Mu'in" required />
-          </div>
-          <div class="form-group">
-            <label for="up-author">Pengarang / Muallif</label>
-            <input id="up-author" type="text" placeholder="Contoh: Zainuddin al-Malibari" />
-          </div>
-          <div class="form-group">
-            <label for="up-pub">Penerbit / Cetakan (opsional)</label>
-            <input id="up-pub" type="text" placeholder="Contoh: Dar al-Fikr" />
-          </div>
-          <div class="form-group">
-            <label for="up-file">Pilih File Kitab (.md / .txt / .html / .pdf)</label>
-            <input id="up-file" type="file" accept=".md,.txt,.html,.htm,.pdf" required />
-          </div>
-          <button type="submit" class="btn-submit" id="btn-upload">Upload &amp; Format Otomatis</button>
-          <div class="status-msg" id="up-status"></div>
-        </form>
-
-        <form id="form-request" style="display:none;">
-          <p class="muted" style="margin-bottom:10px;">
-            Belum memiliki file kitabnya? Catat permintaan penambahan kitab di sini agar dapat disiapkan dan diunggah nanti.
-          </p>
-          <div class="form-group">
-            <label for="req-cat">Kategori Kitab</label>
-            <select id="req-cat" required>
-              <option value="kitab-tafsir">Kitab Tafsir</option>
-              <option value="kitab-hadits-utama">Kitab Hadits Utama</option>
-              <option value="kitab-mazhab-syafii">Mazhab Syafi'i</option>
-              <option value="kitab-mazhab-hanafi">Mazhab Hanafi</option>
-              <option value="kitab-mazhab-maliki">Mazhab Maliki</option>
-              <option value="kitab-mazhab-hanbali">Mazhab Hanbali</option>
-            </select>
-          </div>
-          <div class="form-group">
-            <label for="req-title">Judul Kitab yang Diminta</label>
-            <input id="req-title" type="text" placeholder="Contoh: Bughyatul Mustarsyidin" required />
-          </div>
-          <div class="form-group">
-            <label for="req-author">Pengarang (opsional)</label>
-            <input id="req-author" type="text" placeholder="Contoh: Sayyid Abdurrahman Ba'alawi" />
-          </div>
-          <div class="form-group">
-            <label for="req-note">Catatan Kebutuhan</label>
-            <textarea id="req-note" placeholder="Contoh: Dibutuhkan untuk rujukan fatwa kontemporer Syafi'iyah..."></textarea>
-          </div>
-          <button type="submit" class="btn-submit" id="btn-request">Ajukan Penambahan Kitab</button>
-          <div class="status-msg" id="req-status"></div>
-        </form>
-
-        <div id="requests-box" style="margin-top:16px; display:none;">
-          <div class="cat-title"><span>Daftar Permintaan Kitab</span><span id="req-count">0</span></div>
-          <div class="req-list" id="req-list"></div>
-        </div>
+    <div class="card">
+      <div class="toolbar">
+        <div class="stats-pill" id="stats-pill">Memuat daftar kitab...</div>
+        <input class="search-input" id="kitab-search" type="text" placeholder="Cari judul kitab atau pengarang..." />
       </div>
-
-      <!-- Right: Kitab Catalog -->
-      <div class="card">
-        <div class="toolbar">
-          <div class="stats-pill" id="stats-pill">Memuat daftar kitab...</div>
-          <input class="search-input" id="kitab-search" type="text" placeholder="Cari judul kitab atau pengarang..." />
-        </div>
-        <div class="cat-pills" id="cat-pills"></div>
-        <div id="kitab-catalog"></div>
-      </div>
+      <div class="cat-pills" id="cat-pills"></div>
+      <div id="kitab-catalog"></div>
     </div>
   </div>
 
   <script>
-    let catalogData = { categories: [], total_kitab: 0, total_indexed: 0, requests: [] };
+    let catalogData = { categories: [], total_kitab: 0, total_indexed: 0 };
     let selectedCat = 'all';
 
     function escapeHtml(str) {
@@ -245,16 +124,6 @@
         .replace(/>/g, '&gt;')
         .replace(/"/g, '&quot;');
     }
-
-    // Tabs Upload vs Request
-    document.querySelectorAll('.tab-btn').forEach((btn) => {
-      btn.addEventListener('click', () => {
-        document.querySelectorAll('.tab-btn').forEach((b) => b.classList.toggle('active', b === btn));
-        const mode = btn.getAttribute('data-form');
-        document.getElementById('form-upload').style.display = mode === 'upload' ? 'block' : 'none';
-        document.getElementById('form-request').style.display = mode === 'request' ? 'block' : 'none';
-      });
-    });
 
     function renderCatalog() {
       const statsPill = document.getElementById('stats-pill');
@@ -284,53 +153,33 @@
 
       if (filteredCats.length === 0) {
         catEl.innerHTML = '<p class="muted">Tidak ada kitab yang cocok dengan pencarian.</p>';
-      } else {
-        catEl.innerHTML = filteredCats.map((c) => `
-          <div class="cat-section">
-            <div class="cat-title">
-              <span>${escapeHtml(c.label)}</span>
-              <span>${c.kitabs.length} kitab</span>
-            </div>
-            <div class="kitab-grid">
-              ${c.kitabs.map((k) => `
-                <div class="kitab-card">
-                  <div class="kitab-title">${escapeHtml(k.title)}</div>
-                  <div class="kitab-author">${escapeHtml(k.author || 'Pengarang tidak tercantum')}</div>
-                  <div class="kitab-badges">
-                    <span class="badge ${k.indexed_pages > 0 ? '' : 'warn'}">
-                      ${k.indexed_pages > 0 ? `Terindeks: ${k.indexed_pages} bagian` : 'Belum terindeks'}
-                    </span>
-                    <span class="badge" style="background:rgba(212,175,55,0.12);color:#fef3c7;border-color:rgba(212,175,55,0.35);">
-                      ${k.md_files} file
-                    </span>
-                  </div>
-                </div>
-              `).join('')}
-            </div>
-          </div>
-        `).join('');
+        return;
       }
 
-      // Render Requests
-      const reqs = catalogData.requests || [];
-      const reqBox = document.getElementById('requests-box');
-      const reqList = document.getElementById('req-list');
-      document.getElementById('req-count').textContent = String(reqs.length);
-      if (reqs.length > 0) {
-        reqBox.style.display = 'block';
-        reqList.innerHTML = reqs.map((r) => `
-          <div class="req-item">
-            <div>
-              <div style="font-size:12.5px;font-weight:700;color:#fef3c7;">${escapeHtml(r.title)}</div>
-              <div class="muted">${escapeHtml(r.category_label)} • ${escapeHtml(r.author || '-')}</div>
-              ${r.note ? `<div class="muted" style="margin-top:2px;">${escapeHtml(r.note)}</div>` : ''}
-            </div>
-            <button class="req-del" data-del-req="${escapeHtml(r.id)}" title="Hapus permintaan">✕</button>
+      catEl.innerHTML = filteredCats.map((c) => `
+        <div class="cat-section">
+          <div class="cat-title">
+            <span>${escapeHtml(c.label)}</span>
+            <span>${c.kitabs.length} kitab</span>
           </div>
-        `).join('');
-      } else {
-        reqBox.style.display = 'none';
-      }
+          <div class="kitab-grid">
+            ${c.kitabs.map((k) => `
+              <div class="kitab-card">
+                <div class="kitab-title">${escapeHtml(k.title)}</div>
+                <div class="kitab-author">${escapeHtml(k.author || 'Pengarang tidak tercantum')}</div>
+                <div class="kitab-badges">
+                  <span class="badge ${k.indexed_pages > 0 ? '' : 'warn'}">
+                    ${k.indexed_pages > 0 ? `Terindeks: ${k.indexed_pages} bagian` : 'Belum terindeks'}
+                  </span>
+                  <span class="badge" style="background:rgba(212,175,55,0.12);color:#fef3c7;border-color:rgba(212,175,55,0.35);">
+                    ${k.md_files} file
+                  </span>
+                </div>
+              </div>
+            `).join('')}
+          </div>
+        </div>
+      `).join('');
     }
 
     document.getElementById('cat-pills').addEventListener('click', (e) => {
@@ -341,118 +190,6 @@
     });
 
     document.getElementById('kitab-search').addEventListener('input', renderCatalog);
-
-    document.getElementById('req-list').addEventListener('click', async (e) => {
-      const id = e.target.getAttribute('data-del-req');
-      if (!id) return;
-      const res = await fetch(`/api/kitab-request?id=${encodeURIComponent(id)}`, { method: 'DELETE' });
-      if (res.ok) {
-        const json = await res.json();
-        if (json.data) {
-          catalogData = json.data;
-          renderCatalog();
-        }
-      }
-    });
-
-    function readFileAsBase64(file) {
-      return new Promise((resolve, reject) => {
-        const reader = new FileReader();
-        reader.onload = () => {
-          const res = String(reader.result || '');
-          const idx = res.indexOf(',');
-          resolve(idx >= 0 ? res.slice(idx + 1) : res);
-        };
-        reader.onerror = () => reject(new Error('Gagal membaca file.'));
-        reader.readAsDataURL(file);
-      });
-    }
-
-    document.getElementById('form-upload').addEventListener('submit', async (e) => {
-      e.preventDefault();
-      const statusEl = document.getElementById('up-status');
-      const btn = document.getElementById('btn-upload');
-      const fileInput = document.getElementById('up-file');
-      const file = fileInput.files[0];
-      if (!file) return;
-
-      statusEl.className = 'status-msg';
-      btn.disabled = true;
-      btn.textContent = 'Memformat & Mengindeks...';
-
-      try {
-        const content_base64 = await readFileAsBase64(file);
-        const res = await fetch('/api/kitab-upload', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({
-            category: document.getElementById('up-cat').value,
-            title: document.getElementById('up-title').value.trim(),
-            author: document.getElementById('up-author').value.trim(),
-            publisher: document.getElementById('up-pub').value.trim(),
-            filename: file.name,
-            content_base64,
-          }),
-        });
-        const json = await res.json();
-        if (!res.ok) {
-          statusEl.className = 'status-msg err';
-          statusEl.textContent = json.error || 'Gagal mengunggah kitab.';
-          return;
-        }
-        statusEl.className = 'status-msg ok';
-        statusEl.textContent = `Berhasil! "${json.kitab.title}" diformat & diindeks (${json.kitab.indexed_pages} bagian).`;
-        document.getElementById('form-upload').reset();
-        if (json.data) {
-          catalogData = json.data;
-          renderCatalog();
-        }
-      } catch (err) {
-        statusEl.className = 'status-msg err';
-        statusEl.textContent = 'Error: ' + err.message;
-      } finally {
-        btn.disabled = false;
-        btn.textContent = 'Upload & Format Otomatis';
-      }
-    });
-
-    document.getElementById('form-request').addEventListener('submit', async (e) => {
-      e.preventDefault();
-      const statusEl = document.getElementById('req-status');
-      const btn = document.getElementById('btn-request');
-      statusEl.className = 'status-msg';
-      btn.disabled = true;
-      try {
-        const res = await fetch('/api/kitab-request', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({
-            category: document.getElementById('req-cat').value,
-            title: document.getElementById('req-title').value.trim(),
-            author: document.getElementById('req-author').value.trim(),
-            note: document.getElementById('req-note').value.trim(),
-          }),
-        });
-        const json = await res.json();
-        if (!res.ok) {
-          statusEl.className = 'status-msg err';
-          statusEl.textContent = json.error || 'Gagal mengajukan permintaan.';
-          return;
-        }
-        statusEl.className = 'status-msg ok';
-        statusEl.textContent = 'Permintaan kitab berhasil dicatat.';
-        document.getElementById('form-request').reset();
-        if (json.data) {
-          catalogData = json.data;
-          renderCatalog();
-        }
-      } catch (err) {
-        statusEl.className = 'status-msg err';
-        statusEl.textContent = 'Error: ' + err.message;
-      } finally {
-        btn.disabled = false;
-      }
-    });
 
     async function loadKitabs() {
       const res = await fetch('/api/kitab-list');

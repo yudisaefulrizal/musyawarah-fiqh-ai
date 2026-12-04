@@ -1,0 +1,218 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Masukan &amp; Saran — Majlis al-Fiqh</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: 'Segoe UI', system-ui, -apple-system, sans-serif;
+      background: #14100c;
+      color: #f5efe6;
+      min-height: 100vh;
+      min-height: 100dvh;
+      padding: 16px;
+    }
+    .container { max-width: 1100px; margin: 0 auto; display: flex; flex-direction: column; gap: 16px; }
+
+    .top-nav {
+      display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 12px;
+      background: rgba(24, 18, 13, 0.94);
+      border: 1px solid rgba(212, 175, 55, 0.45);
+      padding: 12px 16px; border-radius: 14px;
+      box-shadow: 0 8px 24px rgba(0,0,0,0.45);
+    }
+    .top-nav h1 { font-size: 16px; color: #fef3c7; }
+    .top-nav p { font-size: 11.5px; color: #cbbba6; margin-top: 2px; }
+    .nav-links { display: flex; gap: 8px; flex-wrap: wrap; }
+    .nav-btn {
+      display: inline-flex; align-items: center; gap: 6px;
+      text-decoration: none; font-size: 12px; font-weight: 700;
+      padding: 8px 14px; border-radius: 9px;
+      background: #3b2c20; color: #fef3c7; border: 1px solid #574230;
+    }
+    .nav-btn.primary { background: #d4af37; color: #1c140d; border-color: #fef3c7; }
+    .nav-btn:hover { opacity: 0.92; }
+
+    .main-grid { display: grid; grid-template-columns: 390px 1fr; gap: 16px; align-items: start; }
+    .card {
+      background: rgba(24, 18, 13, 0.92);
+      border: 1px solid rgba(212, 175, 55, 0.35);
+      border-radius: 14px; padding: 14px 16px;
+      box-shadow: 0 10px 28px rgba(0,0,0,0.45);
+    }
+    .card h2 { font-size: 14.5px; color: #fef3c7; margin-bottom: 10px; }
+    .muted { font-size: 11.5px; color: #cbbba6; line-height: 1.45; }
+
+    .form-group { margin-bottom: 10px; }
+    .form-group label { display: block; font-size: 11.5px; color: #e7decb; margin-bottom: 4px; font-weight: 600; }
+    .form-group input, .form-group select, .form-group textarea {
+      width: 100%; background: #271d15; border: 1px solid #574230; color: #fef3c7;
+      padding: 9px 11px; border-radius: 8px; font-size: 13px; font-family: inherit; outline: none;
+    }
+    .form-group input:focus, .form-group select:focus, .form-group textarea:focus { border-color: #d4af37; }
+    .form-group textarea { min-height: 110px; resize: vertical; }
+    .btn-submit {
+      width: 100%; padding: 10px 14px; border-radius: 9px; border: none;
+      background: #059669; color: #ecfdf5; font-size: 13px; font-weight: 700; cursor: pointer;
+    }
+    .btn-submit:disabled { opacity: 0.6; cursor: not-allowed; }
+    .status-msg {
+      margin-top: 10px; padding: 8px 10px; border-radius: 8px; font-size: 12px; display: none;
+    }
+    .status-msg.ok { display: block; background: rgba(16, 185, 129, 0.18); border: 1px solid #10b981; color: #6ee7b7; }
+    .status-msg.err { display: block; background: rgba(239, 68, 68, 0.18); border: 1px solid #ef4444; color: #fca5a5; }
+
+    .fb-list { display: flex; flex-direction: column; gap: 10px; }
+    .fb-item {
+      background: rgba(39, 29, 21, 0.85); border: 1px solid rgba(212, 175, 55, 0.24);
+      border-radius: 10px; padding: 11px 13px; display: flex; flex-direction: column; gap: 5px;
+    }
+    .fb-top { display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap; }
+    .fb-subject { font-size: 13px; font-weight: 700; color: #fef3c7; }
+    .fb-badge {
+      font-size: 10px; font-weight: 700; padding: 2px 8px; border-radius: 999px;
+      background: rgba(212, 175, 55, 0.16); color: #fcd34d; border: 1px solid rgba(212, 175, 55, 0.4);
+    }
+    .fb-msg { font-size: 12.5px; color: #e7decb; line-height: 1.5; white-space: pre-wrap; }
+    .fb-meta { font-size: 11px; color: #a89984; }
+
+    @media (max-width: 900px) {
+      body { padding: 10px; }
+      .main-grid { grid-template-columns: 1fr; }
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <div class="top-nav">
+      <div>
+        <h1>💬 Masukan &amp; Saran — Majlis al-Fiqh</h1>
+        <p>Kirim usulan penambahan kitab, saran fitur, koreksi rujukan, atau laporan kendala</p>
+      </div>
+      <div class="nav-links">
+        <a href="/" class="nav-btn primary">🏛️ Kembali ke Auditorium 3D</a>
+        <a href="/kitab.html" class="nav-btn">📚 Daftar Kitab</a>
+        <a href="/privacy.html" class="nav-btn">🛡️ Privasi &amp; Disclaimer</a>
+      </div>
+    </div>
+
+    <div class="main-grid">
+      <div class="card">
+        <h2>Kirim Masukan</h2>
+        <p class="muted" style="margin-bottom:12px;">
+          Masukan Anda akan dicatat untuk pengembangan kualitas rujukan, akurasi bahtsul masail, dan pengalaman aplikasi.
+        </p>
+        <form id="form-masukan">
+          <div class="form-group">
+            <label for="fb-name">Nama / Identitas (opsional)</label>
+            <input id="fb-name" type="text" placeholder="Contoh: Ustadz Ahmad" />
+          </div>
+          <div class="form-group">
+            <label for="fb-cat">Kategori</label>
+            <select id="fb-cat" required>
+              <option value="Usul Penambahan Kitab">Usul Penambahan Kitab</option>
+              <option value="Saran Fitur & Tampilan">Saran Fitur &amp; Tampilan</option>
+              <option value="Koreksi Isi / Rujukan">Koreksi Isi / Rujukan</option>
+              <option value="Laporan Kendala">Laporan Kendala</option>
+              <option value="Lainnya">Lainnya</option>
+            </select>
+          </div>
+          <div class="form-group">
+            <label for="fb-subject">Subjek</label>
+            <input id="fb-subject" type="text" placeholder="Ringkasan singkat masukan Anda" required />
+          </div>
+          <div class="form-group">
+            <label for="fb-message">Isi Masukan</label>
+            <textarea id="fb-message" placeholder="Tuliskan detail masukan, saran, atau usulan kitab..." required></textarea>
+          </div>
+          <button type="submit" class="btn-submit" id="btn-submit">Kirim Masukan</button>
+          <div class="status-msg" id="fb-status"></div>
+        </form>
+      </div>
+
+      <div class="card">
+        <h2>Riwayat Masukan (<span id="fb-count">0</span>)</h2>
+        <div class="fb-list" id="fb-list">
+          <p class="muted">Memuat daftar masukan...</p>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    function escapeHtml(str) {
+      return String(str || '')
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;');
+    }
+
+    function renderMasukan(items) {
+      const listEl = document.getElementById('fb-list');
+      document.getElementById('fb-count').textContent = String(items.length);
+      if (!items.length) {
+        listEl.innerHTML = '<p class="muted">Belum ada masukan yang dikirim.</p>';
+        return;
+      }
+      listEl.innerHTML = items.map((it) => `
+        <div class="fb-item">
+          <div class="fb-top">
+            <span class="fb-subject">${escapeHtml(it.subject)}</span>
+            <span class="fb-badge">${escapeHtml(it.category)}</span>
+          </div>
+          <div class="fb-msg">${escapeHtml(it.message)}</div>
+          <div class="fb-meta">Oleh: ${escapeHtml(it.name || 'Anonim')} • ${escapeHtml(it.created_at || '')}</div>
+        </div>
+      `).join('');
+    }
+
+    async function loadMasukan() {
+      const res = await fetch('/api/masukan');
+      if (res.ok) {
+        const json = await res.json();
+        renderMasukan(json.items || []);
+      }
+    }
+
+    document.getElementById('form-masukan').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const btn = document.getElementById('btn-submit');
+      const statusEl = document.getElementById('fb-status');
+      statusEl.className = 'status-msg';
+      btn.disabled = true;
+      try {
+        const res = await fetch('/api/masukan', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            name: document.getElementById('fb-name').value.trim(),
+            category: document.getElementById('fb-cat').value,
+            subject: document.getElementById('fb-subject').value.trim(),
+            message: document.getElementById('fb-message').value.trim(),
+          }),
+        });
+        const json = await res.json();
+        if (!res.ok) {
+          statusEl.className = 'status-msg err';
+          statusEl.textContent = json.error || 'Gagal mengirim masukan.';
+          return;
+        }
+        statusEl.className = 'status-msg ok';
+        statusEl.textContent = 'Terima kasih! Masukan Anda telah tersimpan.';
+        document.getElementById('form-masukan').reset();
+        renderMasukan(json.items || []);
+      } catch (err) {
+        statusEl.className = 'status-msg err';
+        statusEl.textContent = 'Error: ' + err.message;
+      } finally {
+        btn.disabled = false;
+      }
+    });
+
+    loadMasukan();
+  </script>
+</body>
+</html>
