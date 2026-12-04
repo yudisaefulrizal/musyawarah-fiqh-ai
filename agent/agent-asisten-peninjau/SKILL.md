@@ -10,7 +10,7 @@ Meninjau **PDF artikel jurnal final** (`hasil/<nomor>_<slug>/<slug>.pdf`) dan me
 
 ## 4 Pilar Peninjauan Fundamental
 1. **Akurasi Putusan & *Dawabit*:** Pastikan *Tarjih Final*, syarat, pengecualian (*istitsna'*), serta angka/satuan dari Dewan Metodologi dan Ahli Pengukuran tercermin tepat tanpa terdistorsi atau terpotong.
-2. **Kejujuran & Kelengkapan Rujukan:** Pastikan ayat Al-Qurʾān, hadits, kitab 4 mazhab (termasuk status nisbah *Manshush/Sharih* vs *Takhrij/Ilhaq*), jurnal, dan keputusan lembaga (bila ada) yang dikutip benar-benar ada dalam data sidang/arsip—tidak mengarang, dan tidak ada mazhab atau dalil pokok yang dibiarkan kosong rujukan.
+2. **Kejujuran & Kelengkapan Rujukan:** Pastikan ayat Al-Qurʾān, hadits, kitab 4 mazhab (termasuk status nisbah *Manshush/Sharih* vs *Takhrij/Ilhaq*), jurnal, dan keputusan lembaga (bila ada) yang dikutip benar-benar ada dalam data sidang/arsip—tidak mengarang, dan tidak ada mazhab atau dalil pokok yang dibiarkan kosong rujukan. **Pastikan juga bagian *Daftar Pustaka* sudah mencatat seluruh referensi (kitab klasik, kitab tafsir/hadits, ushul fiqh, jurnal/literatur ilmiah, dan dokumen lembaga bila ada) yang dikutip atau digunakan di dalam tubuh artikel**—jika ada referensi yang dipakai di teks tetapi belum tercantum di Daftar Pustaka, tandai sebagai `[PERBAIKI_ARTIKEL]` beserta daftar rujukan yang terlewat.
 3. **Alur Logika *Istinbath* & *Wajh al-Tarjih*:** Pastikan alur dari rumusan masalah → fakta ilmiah (*tahqiq al-manath*) → dalil & 4 mazhab → kesimpulan konsisten tanpa kontradiksi, serta menjelaskan alasan kuat mengapa pendapat yang dipilih unggul (*tarjih*) dibanding pendapat lain.
 4. **Ketuntasan Masalah:** Pastikan persoalan utama yang diajukan di awal sidang terjawab tuntas dan aplikatif.
 

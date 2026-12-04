@@ -1646,7 +1646,8 @@ def stream_agy_musyawarah(topic: str, explicit_ar: str, emit):
             "9. Peninjauan Fundamental PDF Final",
             (
                 f"Periksa PDF final di `hasil/{folder_name}/{slug}.pdf` untuk topik \"{topic}\" terhadap ringkasan hasil sidang berikut. "
-                f"Fokus HANYA pada 4 pilar fundamental (akurasi tarjih & dawabit, kejujuran & kelengkapan rujukan, alur istinbath & wajh al-tarjih, ketuntasan masalah).\n\n"
+                f"Fokus HANYA pada 4 pilar fundamental (akurasi tarjih & dawabit, kejujuran & kelengkapan rujukan, alur istinbath & wajh al-tarjih, ketuntasan masalah). "
+                f"Secara khusus pada pilar kelengkapan rujukan, pastikan bagian Daftar Pustaka sudah mencatat SELURUH referensi (kitab tafsir, hadits, kitab 4 mazhab, ushul fiqh, jurnal/sumber ilmiah, dan keputusan lembaga bila ada) yang dikutip/digunakan di dalam tubuh artikel; jika ada referensi yang dipakai di teks tetapi belum masuk Daftar Pustaka, nyatakan `PERLU_TINDAK_LANJUT` dengan tag `[PERBAIKI_ARTIKEL]` dan sebutkan daftar referensi yang terlewat.\n\n"
                 f"=== TEKS PDF FINAL ===\n{pdf_text}\n\n"
                 f"=== TARJIH FINAL KETUA TIM METODOLOGI ===\n{pimp_met_res['detail']}{banding_ctx}\n\n"
                 f"ATURAN LEMBAGA: nyatakan PERLU_TINDAK_LANJUT [PERBAIKI_ARTIKEL] bila artikel menyebut lembaga fatwa yang tidak ada pada 'Pembanding Keputusan Lembaga', "
