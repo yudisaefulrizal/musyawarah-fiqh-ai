@@ -7,6 +7,8 @@
 - 1 Ketua Tim Metodologi (tarjih dengan kaidah ushul fiqh dari Tim Ushul)
 """
 import base64
+import hashlib
+import hmac
 import json
 import logging
 from logging.handlers import RotatingFileHandler
@@ -31,6 +33,7 @@ AGENT_ROOT = os.path.join(WORKSPACE_ROOT, "agent")
 LOG_DIR = os.path.join(BASE_DIR, "logs")
 LOG_FILE = os.path.join(LOG_DIR, "musyawarah.log")
 MASUKAN_FILE = os.path.join(LOG_DIR, "masukan.json")
+DUKUNGAN_DB = os.path.join(LOG_DIR, "dukungan.db")
 os.makedirs(LOG_DIR, exist_ok=True)
 
 logger = logging.getLogger("musyawarah")
@@ -1846,6 +1849,89 @@ def stream_pembina_followup(folder: str, topic: str, instruction: str, emit):
     emit({"type": "done", "topic": topic, "ar_query": "", "folder": folder})
 
 
+# ---------------------------------------------------------------------------
+# Dukungan Saweria (webhook)
+# ---------------------------------------------------------------------------
+_DUKUNGAN_LOCK = threading.Lock()
+
+
+def _dukungan_conn():
+    conn = sqlite3.connect(DUKUNGAN_DB)
+    conn.execute(
+        "CREATE TABLE IF NOT EXISTS dukungan ("
+        "id TEXT PRIMARY KEY, created_at TEXT NOT NULL, received_at TEXT NOT NULL, "
+        "amount INTEGER NOT NULL, donator_name TEXT NOT NULL, message TEXT NOT NULL)"
+    )
+    return conn
+
+
+def verify_saweria_signature(payload, signature):
+    """Validasi Saweria-Callback-Signature (HMAC-SHA256 dengan stream key)."""
+    key = os.environ.get("SAWERIA_STREAM_KEY", "").strip()
+    if not key or not signature:
+        return False
+    try:
+        msg = "".join([
+            str(payload.get("version", "")),
+            str(payload.get("id", "")),
+            str(payload.get("amount_raw", "")),
+            str(payload.get("donator_name", "")),
+            str(payload.get("donator_email", "")),
+        ]).encode("utf-8")
+    except Exception:
+        return False
+    expected = hmac.new(key.encode("utf-8"), msg, hashlib.sha256).hexdigest()
+    return hmac.compare_digest(expected, signature.strip().lower())
+
+
+def simpan_dukungan(payload):
+    """Simpan donasi (email tidak disimpan). Return True bila baru, False bila duplikat."""
+    did = str(payload.get("id", "")).strip()[:100]
+    if not did:
+        raise ValueError("id kosong")
+    amount = int(payload.get("amount_raw", 0))
+    if amount < 0:
+        raise ValueError("nominal tidak valid")
+    name = str(payload.get("donator_name", "")).strip()[:60] or "Anonim"
+    message = str(payload.get("message", "")).strip()[:300]
+    created = str(payload.get("created_at", "")).strip()[:40] or datetime.utcnow().isoformat() + "Z"
+    received = datetime.utcnow().isoformat() + "Z"
+    with _DUKUNGAN_LOCK:
+        conn = _dukungan_conn()
+        try:
+            cur = conn.execute(
+                "INSERT OR IGNORE INTO dukungan (id, created_at, received_at, amount, donator_name, message) "
+                "VALUES (?, ?, ?, ?, ?, ?)",
+                (did, created, received, amount, name, message),
+            )
+            conn.commit()
+            return cur.rowcount > 0
+        finally:
+            conn.close()
+
+
+def daftar_dukungan(limit=50):
+    with _DUKUNGAN_LOCK:
+        conn = _dukungan_conn()
+        try:
+            rows = conn.execute(
+                "SELECT created_at, amount, donator_name, message FROM dukungan "
+                "ORDER BY received_at DESC LIMIT ?", (limit,)
+            ).fetchall()
+            total_count, total_amount = conn.execute(
+                "SELECT COUNT(*), COALESCE(SUM(amount), 0) FROM dukungan"
+            ).fetchone()
+        finally:
+            conn.close()
+    return {
+        "total_count": total_count,
+        "total_amount": total_amount,
+        "items": [
+            {"created_at": r[0], "amount": r[1], "name": r[2], "message": r[3]} for r in rows
+        ],
+    }
+
+
 class AuditoriumHandler(SimpleHTTPRequestHandler):
     def __init__(self, *args, **kwargs):
         super().__init__(*args, directory=BASE_DIR, **kwargs)
@@ -1862,6 +1948,15 @@ class AuditoriumHandler(SimpleHTTPRequestHandler):
         parsed = urllib.parse.urlparse(self.path)
         if parsed.path == "/api/queue":
             self._send_json(QUEUE_MANAGER.get_snapshot())
+            return
+
+        if parsed.path == "/api/dukungan":
+            qs = urllib.parse.parse_qs(parsed.query)
+            try:
+                limit = max(1, min(200, int(qs.get("limit", ["50"])[0])))
+            except Exception:
+                limit = 50
+            self._send_json(daftar_dukungan(limit))
             return
 
         if parsed.path == "/api/kitab-list":
@@ -2030,6 +2125,38 @@ class AuditoriumHandler(SimpleHTTPRequestHandler):
 
     def do_POST(self):
         parsed = urllib.parse.urlparse(self.path)
+        if parsed.path == "/api/saweria-webhook":
+            length = int(self.headers.get("Content-Length", "0") or 0)
+            if length <= 0 or length > 65536:
+                self._send_json({"error": "Ukuran body tidak valid."}, status=413 if length > 65536 else 400)
+                return
+            if not os.environ.get("SAWERIA_STREAM_KEY", "").strip():
+                logger.warning("Webhook Saweria ditolak: SAWERIA_STREAM_KEY belum diatur.")
+                self._send_json({"error": "Webhook belum dikonfigurasi."}, status=503)
+                return
+            raw = self.rfile.read(length).decode("utf-8", "ignore")
+            try:
+                payload = json.loads(raw)
+                if not isinstance(payload, dict):
+                    raise ValueError("bukan objek")
+            except Exception:
+                self._send_json({"error": "JSON tidak valid."}, status=400)
+                return
+            sig = self.headers.get("Saweria-Callback-Signature", "")
+            if not verify_saweria_signature(payload, sig):
+                logger.warning("Webhook Saweria ditolak: tanda tangan tidak cocok.")
+                self._send_json({"error": "Tanda tangan tidak valid."}, status=401)
+                return
+            try:
+                baru = simpan_dukungan(payload)
+            except Exception as exc:
+                logger.warning("Webhook Saweria: payload tidak bisa disimpan (%s).", exc)
+                self._send_json({"error": "Payload tidak valid."}, status=400)
+                return
+            logger.info("Webhook Saweria diterima: id=%s baru=%s", str(payload.get("id", ""))[:20], baru)
+            self._send_json({"ok": True, "duplicate": not baru})
+            return
+
         if parsed.path == "/api/queue":
             payload = self._read_json_body()
             topic = str(payload.get("topic", "")).strip()

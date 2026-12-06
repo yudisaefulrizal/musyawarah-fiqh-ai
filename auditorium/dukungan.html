@@ -1,0 +1,127 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Histori Dukungan — Majlis al-Fiqh</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: 'Segoe UI', system-ui, -apple-system, sans-serif;
+      background: #14100c; color: #f5efe6;
+      min-height: 100vh; min-height: 100dvh; padding: 16px;
+    }
+    .container { max-width: 860px; margin: 0 auto; display: flex; flex-direction: column; gap: 16px; }
+    .top-nav {
+      display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 12px;
+      background: rgba(24,18,13,0.94); border: 1px solid rgba(212,175,55,0.45);
+      padding: 12px 16px; border-radius: 14px; box-shadow: 0 8px 24px rgba(0,0,0,0.45);
+    }
+    .top-nav h1 { font-size: 16px; color: #fef3c7; }
+    .top-nav p { font-size: 11.5px; color: #cbbba6; margin-top: 2px; }
+    .nav-links { display: flex; gap: 8px; flex-wrap: wrap; }
+    .nav-btn {
+      display: inline-flex; align-items: center; justify-content: center; min-height: 40px;
+      text-decoration: none; font-size: 12px; font-weight: 700; padding: 8px 14px; border-radius: 9px;
+      background: #3b2c20; color: #fef3c7; border: 1px solid #574230;
+    }
+    .nav-btn.primary { background: #d4af37; color: #1c140d; border-color: #fef3c7; }
+    .nav-btn:hover { opacity: 0.92; }
+
+    .stats { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+    .card {
+      background: rgba(24,18,13,0.92); border: 1px solid rgba(212,175,55,0.35);
+      border-radius: 14px; padding: 14px 16px; box-shadow: 0 10px 28px rgba(0,0,0,0.45);
+    }
+    .stat-label { font-size: 11.5px; color: #cbbba6; }
+    .stat-value { font-size: 24px; font-weight: 700; color: #fcd34d; margin-top: 4px; }
+
+    .card h2 { font-size: 14.5px; color: #fef3c7; margin-bottom: 10px; }
+    .list { list-style: none; display: flex; flex-direction: column; gap: 10px; }
+    .item { background: #271d15; border: 1px solid #574230; border-radius: 10px; padding: 10px 12px; }
+    .item-head { display: flex; justify-content: space-between; align-items: baseline; gap: 10px; flex-wrap: wrap; }
+    .item-name { font-size: 13px; font-weight: 700; color: #fef3c7; overflow-wrap: anywhere; }
+    .item-amount { font-size: 13px; font-weight: 700; color: #fcd34d; }
+    .item-msg { font-size: 12.5px; color: #e7decb; margin-top: 6px; line-height: 1.5; overflow-wrap: anywhere; }
+    .item-time { font-size: 11px; color: #a8977f; margin-top: 6px; }
+    .muted { font-size: 12px; color: #cbbba6; line-height: 1.5; }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <div class="top-nav">
+      <div>
+        <h1>Histori Dukungan</h1>
+        <p>Terima kasih kepada semua yang telah mendukung Majlis al-Fiqh.</p>
+      </div>
+      <div class="nav-links">
+        <a class="nav-btn" href="/">Kembali ke Auditorium</a>
+        <a class="nav-btn primary" href="https://saweria.co/nuscode" target="_blank" rel="noopener noreferrer">Dukung via Saweria</a>
+      </div>
+    </div>
+
+    <div class="stats">
+      <div class="card"><div class="stat-label">Jumlah dukungan</div><div class="stat-value" id="stat-count">–</div></div>
+      <div class="card"><div class="stat-label">Total dukungan</div><div class="stat-value" id="stat-amount">–</div></div>
+    </div>
+
+    <div class="card">
+      <h2>Dukungan terbaru</h2>
+      <ul class="list" id="list"></ul>
+      <p class="muted" id="empty" hidden>Belum ada dukungan yang tercatat.</p>
+      <p class="muted" id="error" hidden>Gagal memuat data. Coba muat ulang halaman.</p>
+    </div>
+  </div>
+
+  <script>
+    const rupiah = new Intl.NumberFormat('id-ID', { style: 'currency', currency: 'IDR', maximumFractionDigits: 0 });
+    const tanggal = new Intl.DateTimeFormat('id-ID', { dateStyle: 'medium', timeStyle: 'short' });
+
+    function fmtTanggal(iso) {
+      const d = new Date(iso);
+      return isNaN(d) ? '' : tanggal.format(d);
+    }
+
+    async function muat() {
+      const list = document.getElementById('list');
+      try {
+        const res = await fetch('/api/dukungan?limit=100');
+        if (!res.ok) throw new Error('http ' + res.status);
+        const data = await res.json();
+        document.getElementById('stat-count').textContent = data.total_count;
+        document.getElementById('stat-amount').textContent = rupiah.format(data.total_amount);
+        list.textContent = '';
+        document.getElementById('empty').hidden = data.items.length > 0;
+        for (const it of data.items) {
+          const li = document.createElement('li');
+          li.className = 'item';
+          const head = document.createElement('div');
+          head.className = 'item-head';
+          const name = document.createElement('span');
+          name.className = 'item-name';
+          name.textContent = it.name;
+          const amt = document.createElement('span');
+          amt.className = 'item-amount';
+          amt.textContent = rupiah.format(it.amount);
+          head.append(name, amt);
+          li.append(head);
+          if (it.message) {
+            const msg = document.createElement('div');
+            msg.className = 'item-msg';
+            msg.textContent = it.message;
+            li.append(msg);
+          }
+          const time = document.createElement('div');
+          time.className = 'item-time';
+          time.textContent = fmtTanggal(it.created_at);
+          li.append(time);
+          list.append(li);
+        }
+      } catch (e) {
+        document.getElementById('error').hidden = false;
+      }
+    }
+    muat();
+  </script>
+</body>
+</html>
