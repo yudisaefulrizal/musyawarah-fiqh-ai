@@ -258,7 +258,35 @@
       background: #d4af37; color: #1c140d; border-color: #fef3c7;
     }
 
+
+    /* Dukungan Saweria */
+    .support-btn {
+      cursor: pointer; font-family: inherit; font-size: 11px; font-weight: 700;
+      background: transparent; color: #fcd34d; border: 1.5px solid #d4af37;
+      padding: 4px 11px; border-radius: 7px; box-shadow: 0 0 0 3px rgba(212,175,55,0.18);
+    }
+    .support-btn:hover { background: rgba(212,175,55,0.12); }
+    .support-card {
+      display: none; position: fixed; top: 76px; right: 16px; width: 318px; z-index: 30;
+      background: rgba(24,18,13,0.96); border: 1px solid rgba(212,175,55,0.5);
+      border-radius: 14px; padding: 16px; box-shadow: 0 12px 32px rgba(0,0,0,0.55);
+    }
+    .support-card.open { display: block; }
+    .support-card h3 { font-size: 14px; color: #fef3c7; margin-bottom: 8px; display: flex; align-items: center; gap: 8px; }
+    .support-card p { font-size: 12px; line-height: 1.55; color: #d6c7b2; margin-bottom: 14px; }
+    .support-card .support-go {
+      display: flex; align-items: center; justify-content: center; gap: 8px; min-height: 44px;
+      background: #d4af37; color: #1c140d; font-weight: 700; font-size: 13px;
+      border-radius: 9px; text-decoration: none;
+    }
+    .support-card .support-note { font-size: 11px; color: #a8977f; margin-top: 10px; text-align: center; }
+    .support-close {
+      position: absolute; top: 8px; right: 10px; background: none; border: 0;
+      color: #d6c7b2; font-size: 20px; cursor: pointer; line-height: 1; padding: 4px 8px;
+    }
+
     @media (max-width: 900px) {
+      .support-card { top: 112px; left: 10px; right: 10px; width: auto; }
       .top-bar { top: 8px; left: 10px; right: 10px; }
       .brand { width: 100%; padding: 8px 12px; border-radius: 10px; }
       .brand h1 { font-size: 13.5px; }
@@ -350,6 +378,7 @@
       <a href="/kitab.html" style="margin-left:4px;text-decoration:none;background:#d4af37;color:#1c140d;font-weight:700;padding:4px 10px;border-radius:7px;font-size:11px;">📚 Daftar Kitab</a>
       <a href="/masukan.html" style="text-decoration:none;background:#3b2c20;color:#fef3c7;border:1px solid #574230;font-weight:700;padding:4px 10px;border-radius:7px;font-size:11px;">💬 Masukan</a>
       <a href="/privacy.html" style="text-decoration:none;background:#3b2c20;color:#fef3c7;border:1px solid #574230;font-weight:700;padding:4px 10px;border-radius:7px;font-size:11px;">🛡️ Privasi</a>
+      <button type="button" class="support-btn" id="btn-support"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="vertical-align:-1px"><path d="M20.8 4.6a5.5 5.5 0 0 0-7.8 0L12 5.7l-1-1.1a5.5 5.5 0 0 0-7.8 7.8l1 1.1L12 21l7.8-7.5 1-1.1a5.5 5.5 0 0 0 0-7.8z"/></svg> Dukung</button>
     </div>
   </div>
 
@@ -360,6 +389,16 @@
     <a href="/kitab.html" class="mobile-tab-btn" style="text-decoration:none;flex:0.85;">📚 Kitab</a>
     <a href="/masukan.html" class="mobile-tab-btn" style="text-decoration:none;flex:0.95;">💬 Masukan</a>
     <a href="/privacy.html" class="mobile-tab-btn" style="text-decoration:none;flex:0.85;">🛡️ Privasi</a>
+    <button type="button" class="mobile-tab-btn" data-support="1" style="flex:0.9;color:#fcd34d;border-color:#d4af37;">Dukung</button>
+  </div>
+
+  <div class="support-card" id="support-card" role="dialog" aria-label="Dukung Musyawarah">
+    <button type="button" class="support-close" id="support-close" aria-label="Tutup">&times;</button>
+    <h3><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="vertical-align:-1px"><path d="M20.8 4.6a5.5 5.5 0 0 0-7.8 0L12 5.7l-1-1.1a5.5 5.5 0 0 0-7.8 7.8l1 1.1L12 21l7.8-7.5 1-1.1a5.5 5.5 0 0 0 0-7.8z"/></svg> Dukung Musyawarah</h3>
+    <p>Sidang ini gratis dan berjalan dengan biaya server serta API. Dukungan Anda membantu menjaga sidang tetap berjalan dan kuota harian tetap terbuka. Bersifat sukarela.</p>
+    <a class="support-go" href="https://saweria.co/nuscode" target="_blank" rel="noopener noreferrer">Dukung via Saweria
+      <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 17L17 7M8 7h9v9"/></svg></a>
+    <div class="support-note">Terbuka di tab baru. Pembayaran diproses oleh Saweria.</div>
   </div>
 
   <div class="queue-panel" id="queue-panel">
@@ -1406,9 +1445,18 @@
       btn.textContent = panel.classList.contains('collapsed') ? 'Expand' : 'Minimize';
     });
 
+    const supportCard = document.getElementById('support-card');
+    function toggleSupport(force) {
+      supportCard.classList.toggle('open', typeof force === 'boolean' ? force : !supportCard.classList.contains('open'));
+    }
+    document.getElementById('btn-support').addEventListener('click', (e) => { e.stopPropagation(); toggleSupport(); });
+    document.getElementById('support-close').addEventListener('click', () => toggleSupport(false));
+    document.addEventListener('keydown', (e) => { if (e.key === 'Escape') toggleSupport(false); });
+
     document.getElementById('mobile-tabs').addEventListener('click', (e) => {
       const btn = e.target.closest('.mobile-tab-btn');
       if (!btn) return;
+      if (btn.hasAttribute('data-support')) { toggleSupport(); return; }
       const tab = btn.getAttribute('data-mtab');
       document.querySelectorAll('.mobile-tab-btn').forEach((b) => b.classList.toggle('active', b === btn));
       const qPanel = document.getElementById('queue-panel');
